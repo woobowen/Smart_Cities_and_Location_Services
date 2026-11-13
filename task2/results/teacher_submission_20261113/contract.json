@@ -1,0 +1,67 @@
+{
+  "identity": "frozen evaluation and historical trace reaggregation; no training or selection",
+  "primary_seeds": [
+    50000,
+    50001,
+    50002,
+    50003,
+    50004
+  ],
+  "secondary_seeds": [
+    60000,
+    60001,
+    60002,
+    60003,
+    60004,
+    60005,
+    60006,
+    60007,
+    60008,
+    60009,
+    60010,
+    60011,
+    60012,
+    60013,
+    60014,
+    60015,
+    60016,
+    60017,
+    60018,
+    60019
+  ],
+  "fleets": [
+    40,
+    60,
+    100
+  ],
+  "beta": 0.5,
+  "config": {
+    "grid": 8,
+    "step_min": 10,
+    "start": 360,
+    "end": 1440,
+    "speed": 25.0,
+    "radius": 3.0,
+    "patience": 2,
+    "orders": 1500,
+    "gamma": 0.92,
+    "alpha_min": 0.05,
+    "width": 25.230707400441077,
+    "height": 31.080000000000002
+  },
+  "statistical_windows_min": [
+    10,
+    30,
+    60
+  ],
+  "decision_periods_min": [
+    10,
+    20,
+    30
+  ],
+  "decision_sensitivity_fleet": 60,
+  "budget": "Reuse 45 primary and 40 secondary K/Q traces; run only 20 secondary Greedy + 30 frequency-transfer episodes (50 max); stop after one batch; no tuning",
+  "time": "t=0 dispatch at06:00; steps[t].revenue is AFTER matching at t. C(boundary k)=steps[k-1].revenue, C(0)=0. [a,b) includes t in[a,b). Horizon24:00.",
+  "frequency": "decision gate t % (period/10)==0; physical10min/Q state/gamma/patience unchanged. Frozen-policy transfer, not reoptimized policy.",
+  "public_boundary": "No per-order or per-instance time windows; only day totals/hashes and across-seed temporal aggregates."
+}

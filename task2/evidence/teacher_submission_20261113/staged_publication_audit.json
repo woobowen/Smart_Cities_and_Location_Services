@@ -1,0 +1,64 @@
+{
+  "status": "PASS_IN_LISTED_SCOPE",
+  "files": 100,
+  "total_bytes": 32273220,
+  "protected_trees_staged": false,
+  "sensitive_raw_files_staged": false,
+  "largest": [
+    {
+      "path": "releases/teacher-submission/Experiment2_Teacher_Submission_FINAL_20261113.zip",
+      "bytes": 9770787,
+      "sha256": "53afdf2e2a33fafaf57e4f7b5674983a562cb19cad126ff859fc80b7e1773359"
+    },
+    {
+      "path": "实验2-任务分配(2) 多目标与强化学习派单.pptx",
+      "bytes": 9563389,
+      "sha256": "79fa9a444c66486888889aa8ba7b0030f40519598ca80361089c0effd54a83e2"
+    },
+    {
+      "path": "实验2-任务分配（1）.pptx",
+      "bytes": 9548795,
+      "sha256": "91163129555d832e28c3be28a7f33c3ad00fcfc4a88020099ff7592c4a04b1ed"
+    },
+    {
+      "path": "task2/reports/teacher_submission_20261113/Experiment_Report_Teacher.pdf",
+      "bytes": 377405,
+      "sha256": "9c3f8529273bad9137599fba12212bc1de1bbecf8c8e1cd3bdc05177d156f954"
+    },
+    {
+      "path": "task2/reports/teacher_submission_20261113/figures/pareto_and_convergence.png",
+      "bytes": 243157,
+      "sha256": "008487a1cf849709b1141b51e63803b3d179e8c7891b9a56793a1043a8b19c75"
+    },
+    {
+      "path": "task2/notebooks/实验3_多目标与强化学习派单_完成版.ipynb",
+      "bytes": 236596,
+      "sha256": "08be970b2da888e52597a2160cbab7daf3b0818fee64dbf17091985f8128fa16"
+    },
+    {
+      "path": "task2/reports/teacher_submission_20261113/figures/income_candidate_A.png",
+      "bytes": 227192,
+      "sha256": "85ea8fff10932374632577b447d86f6737b6b4fa21459ff66e2625b82fab0ce8"
+    },
+    {
+      "path": "task2/results/teacher_submission_20261113/windows.csv",
+      "bytes": 224071,
+      "sha256": "ec062bbf75b3cccb115ac5e6898a6aecf01353f47a94a006c222b5420407bff3"
+    },
+    {
+      "path": "task2/reports/teacher_submission_20261113/figures/pareto_distance_and_fare.png",
+      "bytes": 223677,
+      "sha256": "0b7edbe3c21e4cdc8d6001c1f66b8c05a5f21649faeea48e36a7126cd0d2f2f7"
+    },
+    {
+      "path": "task2/reports/teacher_submission_20261113/figures/decision_frequency.png",
+      "bytes": 197467,
+      "sha256": "4e8f2737bd1144b499ed30945a18449e55fa8205db50a7f29bb183afcb2bef3a"
+    }
+  ],
+  "scope": "exact stage allowlist, secrets regex, size/path rules; teacher ZIP separately content-validated",
+  "whitespace_review": {
+    "handwritten_code_docs_tex": "git diff --cached --check on selected hand-written sources",
+    "generated_bytes": "MatplotlibSVG path whitespace, exact PPT text whitespace and terminal-log trailing empty lines preserved as actual generated/source evidence; no broad gitattributes or source normalization change"
+  }
+}

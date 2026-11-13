@@ -252,6 +252,8 @@ display(all_days.groupby(['run','policy'])[['revenue','answer_rate','avg_pickup'
 print('每行统计单位：一个明确run中的模拟日；不同训练seed/分区不合并为独立真实运营日。')'''),
 md('''思考题的实测解释、负结果和边界见Experiment Report及要求矩阵。完整基线/单项/父项/融合/移除/独立测试在run索引中单列。这里的原TODO断言与真实300回合已从干净Kernel执行；报告和图重建入口与实验重算入口分别提供。''')]
     write('实验3_多目标与强化学习派单_完成版.ipynb',advanced)
+    from finalize_teacher_notebooks import patch
+    patch()
     print('Created two completed notebooks with original TODO assertions.')
 
 

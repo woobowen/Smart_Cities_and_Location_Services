@@ -1,5 +1,8 @@
 # 任务分配实验：GPT外部二审入口
 
+最新2026-11-13教师最终提交修订请从[本轮审查入口](teacher_submission_20261113/REVIEW_INDEX.md)开始；以下保留原完整研究审核的范围与历史身份。
+
+
 审核对象是包含本文件的**固定Git提交**，仓库 `woobowen/Smart_Cities_and_Location_Services`、分支 `main`。交付ZIP根目录的 `FIXED_COMMIT.json` 给出实测local/remote SHA、ZIP生成身份与远程读取回执；使用该SHA读取所有文件，不把移动的main当作已审版本。此仓库内索引不嵌入自身commit以避免循环身份。
 
 当前新增审核对象是 [2026-11-06 四份规范升级、12 项 Project Sources 与发布](../../evidence/infrastructure/SC-PROJECT-REFRESH-20261106/REVIEW_PACKET.md)。本地分发状态为 `UPLOAD_BUNDLE_READY`，UI 为 `USER_UI_ACTION_REQUIRED`；固定提交发布及回读完成后才进入 `READY_FOR_GPT_EXTERNAL_REVIEW`。Process 已接入用户认可的 16 页 PDF、原生 UI 与 TikZ 源；其编译和全文已核验，严格像素复现仍有记录在案的差异。[此前 16 项中间方案](PROCESS_REPORT_SYNC_20261106.md)保留历史身份。GitHub 同步、Upload Bundle Ready、ChatGPT UI 实际上传及 GPT 外审分别核验，不自行宣告外审或新 Evidence Lock。原研究结果和数据公开边界不变。

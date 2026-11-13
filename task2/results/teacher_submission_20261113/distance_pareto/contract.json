@@ -1,0 +1,25 @@
+{
+  "trigger": "PPT2p25 literal revenue proxy delivered OD distance differs from5+2d when service count changes; required independent control, within approved methods",
+  "batch": "inner_hour18_batchseed2024",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "algorithms": [
+    "nsga2",
+    "nsga3",
+    "weighted_km"
+  ],
+  "pop": 100,
+  "generations": 300,
+  "K": 6,
+  "radius": 3,
+  "objective": [
+    "negative sum Manhattan delivered OD km",
+    "sum pickup km"
+  ],
+  "budget": "tenEA runs, one41direction weightedKM scan; no hyperparameter search; existing115runs and Q models unchanged"
+}

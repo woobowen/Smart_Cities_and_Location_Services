@@ -1,0 +1,14 @@
+{
+  "status": "FAILED_RECOMPUTE_ENTRY",
+  "passed_before_failure": [
+    "CRC/SHA/117members",
+    "PDF10+16",
+    "27tests",
+    "sourcefigures/PDFrebuild",
+    "publicdatafetchexact",
+    "135dynamicreplay"
+  ],
+  "reason": "new output path distance private parent absent",
+  "fix": "private.mkdir(parents=True,exist_ok=True); no method/metric changes",
+  "source_unchanged_except_directory_creation": true
+}

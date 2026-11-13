@@ -1,0 +1,23 @@
+{
+  "status": "PASS_IN_EXECUTED_SCOPE",
+  "method": "Independent event-time summation and vehicle/order state reconstruction; no producer/simulator imports",
+  "policy_runs": 135,
+  "assignments": 127710,
+  "checked_steps": 14580,
+  "max_fsum_vs_cumulative_error": 6.548361852765083e-11,
+  "checks": [
+    "shared input hash",
+    "half-open bins",
+    "day/window conservation",
+    "no duplicate orders",
+    "physical pickup/duration/fare",
+    "vehicle busy/release/positions",
+    "cancel/pending/completion partition",
+    "all public paired aggregates",
+    "model file hash"
+  ],
+  "limitation": "Reference program executed by parent author in separate implementation; child execution tools unavailable. No claim of independent agent tool execution, full model retraining, or optimality validation.",
+  "source_sha256": "6fd9c2cdfa1607bc6fc4762bc2cc4293486086371fb70b9467fe5c9d67bfb99b",
+  "instances_sha256": "586304efcaf75f9fa3f761059c4946affbc7bca4688abf4d56a7b564a924a0f0",
+  "private_reference_manifest_sha256": "e02d9355b3fe968e1dd47b0f2538ac49505354dd2671e4ef5a9f35515312250a"
+}

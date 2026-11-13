@@ -1,5 +1,8 @@
 # 任务分配：在线匹配、多目标优化与强化学习
 
+2026-11-13最新教师提交修订：新增[10页教师版报告](reports/teacher_submission_20261113/Experiment_Report_Teacher.pdf)、[新要求矩阵](docs/TEACHER_SUBMISSION_20261113_REQUIREMENTS.md)与[本轮外审入口](review/teacher_submission_20261113/REVIEW_INDEX.md)。16页Process保持获准字节，原26页报告继续作为完整研究归档；教师包与Project Sources是不同集合。
+
+
 覆盖教师基础课件/Notebook及其两个思考点、进阶Part A/B及九道思考题、全部加分；本轮是一次性交付，研究和修复由单一连续父Goal承接。实验一成果保持原身份。
 
 - [Experiment Report](reports/experiment/Experiment_Report.pdf) / [可编辑源](reports/experiment/main.tex)：方法、真实控制变量、结果、负例和取舍。
