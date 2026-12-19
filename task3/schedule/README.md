@@ -1,3 +1,7 @@
+# 实验三 R1.5.4-CPU
+
+[本次 CPU 执行与复核入口](../cpu/README.md)。下列说明记录原版本及其当时授权，现行分项按 R1.5.4-CPU 合并合同执行。
+
 # 实验三 R1.5.1 排程与账本
 
 现行工程入口仅用于合成试验。运行研究需后续授权及独立的真实资源、角色和数据分区验证。当前入口为 [Ledger](ledger.py) 与 [CurrentPlan](routes.py)，权限与事务见 [账本说明](LEDGER.md)，冻结合同与试验边界见 [R1.5.1 审核入口](../review/r151.md)，只接受 full 父任务。B 的 development、独立授权 time 或 full 属同一任务下的分项投影。原 numeric 五臂和 [plan.py](plan.py) 的 Book 为历史反例与回归夹具，不提供当前许可或运行机会。

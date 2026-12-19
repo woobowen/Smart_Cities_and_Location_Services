@@ -29,13 +29,26 @@ def main():
         root = Path(tmp)/'task3'
         shutil.copytree(check.BASE, root)
         contract = root/'review/contract.md'
-        manifest = root/'review/r153_manifest.json'
+        manifest = root/'review/r154_manifest.json'
         original = contract.read_bytes()
         original_manifest = manifest.read_bytes()
         old = root/'evidence/full/freeze.json'
         old_bytes = old.read_bytes()
         code, out, _ = run(root)
-        assert code == 0 and json.loads(out)['receipt'] == 'R1.5.3'
+        assert code == 0 and json.loads(out)['receipt'] == 'R1.5.4-CPU'
+        worker = root/'cpu/worker.py'
+        worker_bytes = worker.read_bytes()
+        replace(worker, worker_bytes+b'\n')
+        rc, _, err = run(root)
+        assert rc != 0 and 'ValueError: cpu/worker.py' in err
+        cases['changed_cpu_worker'] = {'exit_code': rc, 'reason': 'cpu/worker.py'}
+        replace(worker, worker_bytes)
+        extra = root/'cpu/unregistered.py'
+        extra.write_bytes(b'# fixture')
+        rc, _, err = run(root)
+        assert rc != 0 and 'ValueError: candidate executable coverage' in err
+        cases['extra_cpu_module'] = {'exit_code': rc, 'reason': 'candidate executable coverage'}
+        extra.unlink()
         mutations = {'append': original+b'\nfixture\n',
                      'equal_length': bytes([original[0] ^ 1])+original[1:],
                      'line_endings': original.replace(b'\n', b'\r\n')}

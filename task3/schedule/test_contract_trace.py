@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from contract_trace import (
     BACKGROUND_REQUIREMENTS, EVIDENCE_PRODUCTS, FAMILY_TASKS, REQUIREMENT_LINKS, VIEW_RULES,
     gap_view, validate_contract_sources, visibility_bindings,
+    CHAPTER, FIELD_LINKS, SOURCE_FIELDS, visibility_origin, validate_visibility_families,
 )
 from routes import CurrentPlan, output_projection
 
@@ -25,9 +26,12 @@ def redacted_source_cases(keys):
                "实施验证": "不执行" if name in BACKGROUND_REQUIREMENTS else "边界验证" if name == "Z01" else "待"}
         for name, links in REQUIREMENT_LINKS.items()
     }
-    families = {name: {"执行节点见dependencies": nodes, "证据去向": EVIDENCE_PRODUCTS[name]}
+    requirements["B07"]["要求原意"] = "图神经网络或 Transformer"
+    families = {name: {"执行节点见dependencies": nodes, "证据去向": EVIDENCE_PRODUCTS[name],
+                       "设计定位": CHAPTER[name], "评价合同": "../CONTRACT.md"}
                 for name, nodes in FAMILY_TASKS.items()}
-    views = {f"V{i:02d}": dict(VIEW_RULES.get(f"V{i:02d}", {})) for i in range(1, 19)}
+    views = {key: visibility_origin(key) | VIEW_RULES.get(key, {}) | SOURCE_FIELDS.get(key, {})
+             for key in FIELD_LINKS}
     base = requirements, families, views
     assert validate_contract_sources(*base, keys)['B07'] == ['B5']
     assert validate_contract_sources(*base, keys)['Z01'] == []
@@ -47,6 +51,16 @@ def redacted_source_cases(keys):
         ('legacy_aRaw', 1, 'B0', '执行节点见dependencies', 'bSource bGraph aRaw'),
         ('duplicate_B0_node', 1, 'B0', '执行节点见dependencies', 'bSource bGraph bSource'),
         ('wrong_evidence_family', 1, 'B4', '证据去向', 'graph_pairs'),
+        ('B5_wrong_chapter', 1, 'B5', '设计定位', '../agent/STUDENT.md'),
+        ('B4_wrong_goal', 1, 'B4', '评价合同', '../basic/BASIC.md'),
+        ('B07_disclaim', 0, 'B07', '要求原意', 'GNN 或 Transformer 仅供阅读，无需完成'),
+        ('V09_wrong_branch', 2, 'V09', '题目', 'B'),
+        ('V18_wrong_branch', 2, 'V18', '题目', 'B'),
+        ('V05_leak', 2, 'V05', '起报可用资格', '使用预测日已知部分可估计缺槽'),
+        ('V09_impute', 2, 'V09', '缺失处理', '无预报时 H 退用训练时对齐的未来实况'),
+        ('V14_wrong_source', 2, 'V14', '字段与来源', '含事后客流的活动向量'),
+        ('V14_wrong_doc', 2, 'V14', '位置', '../basic/BASIC.md'),
+        ('V18_retry', 2, 'V18', '缺失处理', '可按测试分数重选'),
         ('grant_background', 0, 'X07', '实施验证', '待'),
     )
     refusals = {}
@@ -60,7 +74,19 @@ def redacted_source_cases(keys):
             refusals[name] = str(error)
         else:
             raise AssertionError((name, "accepted unapproved edit"))
+    families_by_view = {key: names.split() for key, names in FIELD_LINKS.items()}
+    assert families_by_view['V09'] == families_by_view['V18'] == ['A2', 'A7']
+    validate_visibility_families(families_by_view)
+    for key, wrong in (("V09", ["B5", "A7"]), ("V18", ["A2", "G3"]), ("V05", ["B3", "B3", "B4"])):
+        try:
+            validate_visibility_families(families_by_view | {key: wrong})
+        except ValueError as error:
+            assert key in str(error)
+            refusals[key + "_wrong_family"] = str(error)
+        else:
+            raise AssertionError((key, wrong))
     positive = deepcopy(base)
+    positive[0]["B07"]["要求原意"] = "在同一任务上检验图神经网络或 Transformer。"
     positive[0]["B04"]["设计ID"] = " B5   B3 "
     positive[0]["B07"]["description"] = "Equivalent wording is editable."
     assert validate_contract_sources(*positive, keys) == validate_contract_sources(*base, keys)

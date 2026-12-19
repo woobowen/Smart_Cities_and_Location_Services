@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from plan import TRIGGERS
 from test_routes import Fixture, FIT_BYTES, fp
 from test_workload import work_receipt
+from test_spatial_support import statement
 
 
 def yes(cfg):
@@ -19,7 +20,8 @@ def no(cfg):
 
 
 def decide(f, cfg, outcome):
-    return f.ledger.decide(f.next("decide"), cfg, outcome, fp(cfg + "." + outcome))
+    return f.ledger.decide(f.next("decide"), cfg, outcome, fp(cfg + "." + outcome),
+                           **statement(f.ledger,cfg,outcome))
 
 
 def expect(result, wanted):

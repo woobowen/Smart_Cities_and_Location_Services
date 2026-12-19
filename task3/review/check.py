@@ -19,7 +19,7 @@ E = BASE/'evidence'
 F = E/'full'
 ARMS = ['HA86','HA80','MED86','WEEK7']
 EPS = 1e-9
-PIN = BASE/'review/r153_manifest.json'
+PIN = BASE/'review/r154_manifest.json'
 LEGACY_PIN = BASE/'review/r15_manifest.json'
 R15_MANIFEST_SHA = '92d068dcd4e8288e6b4c5efdf233689cccfa58aa8f7aceb8ba85a4b9f3f5ce87'
 R15_FILE_MAP_SHA = 'ba5f4a32b748711fcaef1f7facdea8190a2d24335fa961105fdc4a00362c40fc'
@@ -88,7 +88,7 @@ def verify_version(base,historical,manifest):
     # This independent fixed digest is not taken from the mutable candidate
     # manifest. Check the file read by this invocation before running code.
     paths_check(base, {'review/contract.md':R1_CONTRACT_SHA})
-    require(manifest['schema']=='R1.5.3 public source/v1' and manifest['frozen_r15']==FROZEN_R15,
+    require(manifest['schema']=='R1.5.4-CPU public source/v1' and manifest['frozen_r15']==FROZEN_R15,
             'manifest identity')
     old=anchored_manifest()
     r1=old['historical']
@@ -100,9 +100,11 @@ def verify_version(base,historical,manifest):
         check_snapshot(base,r1,'use the untouched 36-file historical task3 snapshot')
     else:
         changed=manifest['candidate']
-        expected={p.relative_to(base).as_posix() for folder in ('advanced','schedule','review')
-                  for p in (base/folder).glob('*.py')}
+        expected={p.relative_to(base).as_posix() for p in base.rglob('*.py')}
         require(expected<=changed.keys(),'candidate executable coverage')
+        require('review/r154_manifest.json' not in changed, 'self reference')
+        paths_check(base, {'review/r153_manifest.json':
+                          '36e5e68b8225dc910530640e67ab9876750f0770cb676be146ac08af15362ea2'})
         paths_check(base,{k:d for k,d in r1.items() if k.startswith('evidence/')})
         paths_check(base,changed)
 
@@ -250,11 +252,11 @@ if __name__=='__main__':
     args = p.parse_args()
     require(PIN.resolve()==PIN and PIN.is_file() and not PIN.is_symlink(),'current manifest path')
     manifest = read(PIN)
-    require(type(manifest) is dict and manifest.get('schema')=='R1.5.3 public source/v1'
+    require(type(manifest) is dict and manifest.get('schema')=='R1.5.4-CPU public source/v1'
             and manifest.get('frozen_r15')==FROZEN_R15,'manifest identity')
     legacy = anchored_manifest()
     historical = args.historical is not None
-    version = 'R1.5.3'
+    version = 'R1.5.4-CPU'
     if args.historical_r15:
         BASE = Path(abspath(args.historical_r15))
         require(BASE.is_dir() and BASE.resolve()==BASE,'historical R1.5 path')
@@ -273,7 +275,7 @@ if __name__=='__main__':
         verify_version(BASE,False,manifest)
     E = BASE/'evidence'
     F = E/'full'
-    n = checks(historical,manifest if version=='R1.5.3' else legacy,legacy)
+    n = checks(historical,manifest if version=='R1.5.4-CPU' else legacy,legacy)
     if not historical:
         ledger = json.loads(subprocess.check_output([sys.executable,'-B',BASE/'schedule/test_ledger.py']))
         require(ledger['count']==55 and ledger['count']==len(ledger['rows'])

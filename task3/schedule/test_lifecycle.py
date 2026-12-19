@@ -18,6 +18,7 @@ from plan import TIERS, TRIGGERS
 from resource_policy import MIB, fixture_facts
 from routes import CurrentPlan
 from test_workload import work_receipt
+from test_spatial_support import statement
 
 D = lambda label: sha256(label.encode()).hexdigest()
 ART = {k: k.encode() for k in ('weights','validation','metadata','metrics')}
@@ -117,7 +118,8 @@ class Rig:
         started,outputs=self.b.dispatch(self.op('start'),run,execute,role=role)
         res(started,'dispatch_once')
         res(self.b.finish(self.op('finish'),run,outputs,YES,role=role,
-                          work=work_receipt(run,self.b.snapshot()['jobs'][run])),'committed')
+                          work=work_receipt(run,self.b.snapshot()['jobs'][run]),
+                          **statement(self.b,key)),'committed')
         return run
 
     def fill(self,*keys,allow_skips=()):
@@ -175,7 +177,8 @@ class Rig:
         branch='B' if cfg in ('mix','wrong') else 'A'
         negative='noPair' if cfg=='mix' else 'notTriggered.'+cfg
         self.authorize(branch,facts={negative})
-        return self.b.decide(self.op(cfg),cfg,'skip',D('not supported: '+cfg))
+        return self.b.decide(self.op(cfg),cfg,'skip',D('not supported: '+cfg),
+                             **statement(self.b,cfg,'skip'))
 
     def restore(self,key,data=ART):
         state=self.b.snapshot()

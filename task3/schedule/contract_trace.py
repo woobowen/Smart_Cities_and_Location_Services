@@ -142,6 +142,52 @@ VIEW_RULES = {
 }
 
 
+# Only these reviewed verbal forms describe B07. A new formulation must be
+# reviewed independently before adding it to the controlled vocabulary.
+DEEP_WORDING = frozenset({
+    "GNN或Transformer", "图神经网络或Transformer", "图神经网络或者Transformer",
+    "以图神经网络或Transformer实现课件深度模型实验",
+    "在同一任务上检验图神经网络或Transformer",
+    "采用图神经网络或者Transformer预测", "采用GNN或Transformer预测",
+})
+CHAPTER = {
+    **dict.fromkeys("B0 B1 B2 B3 B4 B5 B6".split(), "../basic/BASIC.md"),
+    **dict.fromkeys("A0 A1 A2 A3 A7".split(), "../advanced/ADVANCED.md"),
+    **dict.fromkeys("A4 A5 A6".split(), "../advanced/TEXT.md"),
+    **dict.fromkeys("G1 G2 G3".split(), "../agent/STUDENT.md"),
+}
+# In addition to policy IDs, the other cells that describe the same field
+# govern its interpretation. A comment is never an override for a policy.
+SOURCE_FIELDS = {
+    "V05": {"字段与来源": "F1至F5滚动及画像", "教学资格": "可", "起报可用资格": "同V01",
+            "缺失处理": "站向分判，B0冷站优先，小时同量纲"},
+    "V09": {"字段与来源": "天气CSV与weather", "缺失处理": "不凭后验插值上实时"},
+    "V14": {"字段与来源": "活动清单、邻近度及日向量"},
+    "V18": {"字段与来源": "归一化、模型与测试目标", "缺失处理": "错版拒绝"},
+}
+FIELD_LINKS = {
+    "V01": "B0 B3", "V02": "B6", "V03": "B0 B3 B5", "V04": "B0 B1",
+    "V05": "B2 B3 B4", "V06": "B0", "V07": "A0 A2 A3", "V08": "A0 A2",
+    "V09": "A2 A7", "V10": "A2 A7", "V11": "A0 A2", "V12": "A1 A2 A3 A5 A6",
+    "V13": "A4 A5", "V14": "A4 A5 A6", "V15": "A4 G2", "V16": "A4",
+    "V17": "G1 G2 G3", "V18": "A2 A7",
+}
+
+
+def visibility_origin(key):
+    index = int(key[1:])
+    owner = "B" if index <= 6 else "G" if index == 17 else "A"
+    return {"题目": owner, "位置": CHAPTER["A4" if 13 <= index <= 16 else owner + ("1" if owner == "G" else "0")]}
+
+
+def validate_visibility_families(links):
+    if links.keys() != FIELD_LINKS.keys():
+        raise ValueError("visibility family IDs differ from the approved contract")
+    for key, expected in FIELD_LINKS.items():
+        if type(links[key]) is not list or sorted(links[key]) != sorted(expected.split()):
+            raise ValueError(f"visibility {key}: expected families {expected}")
+
+
 def validate_contract_sources(requirements, families, visibility, executable_ids):
     """Validate editable sources before the compiler can derive any overlay."""
     validate_family_tasks(families, executable_ids)
@@ -161,13 +207,21 @@ def validate_contract_sources(requirements, families, visibility, executable_ids
             if not row[field].strip():
                 raise ValueError(f"trace/requirements.csv {key} {field}: empty")
         references[key] = expected
+    deep = "".join(requirements["B07"].get("要求原意", "").split()).removesuffix("。")
+    if deep not in DEEP_WORDING:
+        raise ValueError("trace/requirements.csv B07 要求原意: deep prediction required")
     for key, expected in EVIDENCE_PRODUCTS.items():
+        if families[key].get("设计定位") != CHAPTER[key]:
+            raise ValueError(f"trace/experiments.csv {key} 设计定位: expected {CHAPTER[key]}")
+        if families[key].get("评价合同") != "../CONTRACT.md":
+            raise ValueError(f"trace/experiments.csv {key} 评价合同: wrong scoring contract")
         if families[key]["证据去向"].strip() != expected:
             raise ValueError(f"trace/experiments.csv {key} 证据去向: expected {expected}")
     if set(visibility) != {f"V{i:02}" for i in range(1, 19)}:
         raise ValueError("trace/visibility.csv: visibility ID set")
-    for key, columns in VIEW_RULES.items():
+    for key in visibility:
+        columns = visibility_origin(key) | VIEW_RULES.get(key, {}) | SOURCE_FIELDS.get(key, {})
         for column, token in columns.items():
-            if visibility[key][column].strip() != token:
+            if visibility[key].get(column) != token:
                 raise ValueError(f"trace/visibility.csv {key} {column}: expected policy {token}")
     return references

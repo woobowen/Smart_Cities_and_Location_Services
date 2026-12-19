@@ -18,6 +18,7 @@ from plan import TRIGGERS
 from resource_policy import fixture_facts
 from routes import CurrentPlan, OUTPUTS, QUALIFIERS, output_projection, validate_graph
 from test_workload import work_receipt
+from test_spatial_support import statement
 
 
 def fp(text):
@@ -143,7 +144,8 @@ class Fixture:
         def verify(record, hashes):
             return record["key"] == key and record["role"] == role and hashes == expected
         work = work_receipt(job, self.ledger.snapshot()["jobs"][job])
-        result = self.ledger.finish(self.next("finish"), job, actual, verify, role=role, work=work)
+        result = self.ledger.finish(self.next("finish"), job, actual, verify, role=role, work=work,
+                                    **statement(self.ledger,key))
         assert result["result"] == "committed", result
         return "committed"
 
@@ -163,7 +165,8 @@ class Fixture:
         trigger = "eligiblePair" if cfg == "mix" else TRIGGERS[cfg] + "." + cfg
         untriggered = "noPair" if cfg == "mix" else "notTriggered." + cfg
         self.authorize(branch, science={untriggered if status == "skip" else trigger})
-        result = self.ledger.decide(self.next("decision"), cfg, status, fp("decision " + cfg + " " + status))
+        result = self.ledger.decide(self.next("decision"), cfg, status, fp("decision " + cfg + " " + status),
+                                    **statement(self.ledger,cfg,status))
         assert result["result"] == "decided", result
         self.plan = self.ledger.plan
         self.authorize(result["branch"])

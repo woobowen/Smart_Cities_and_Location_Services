@@ -1,5 +1,6 @@
 """Resource admission and immutable tariffs for the offline synthetic ledger."""
 from dataclasses import asdict, dataclass
+import b4
 from hashlib import sha256
 import json
 import re
@@ -8,7 +9,7 @@ DIMENSIONS = ('batches', 'seconds', 'disk_bytes', 'ram_bytes', 'vram_bytes', 'te
 GIB = 1024 ** 3
 MIB = 1024 ** 2
 LIMIT = 2 ** 63 - 1
-POLICY = 'r153-synthetic-cost-v1'
+POLICY = 'r154-synthetic-cost-v1'
 TIER_LIMITS = {
     'floor': {'seconds': 16 * 3600, 'disk_bytes': 6 * GIB},
     'recommended': {'seconds': 48 * 3600, 'disk_bytes': 10 * GIB},
@@ -241,6 +242,7 @@ def admission(f, *, now=None):
         'B_estimate_unknown': {'tree': f.b_tree_estimate_s is None, 'graph': f.b_graph_estimate_s is None},
         'project_seconds': total, 'wrapup_seconds': overhead, 'total_project_s_required': needed,
         'A_plan_seconds': ceildiv((f.a_estimate_s or 0) * 5, 4),
+        'B_plan_seconds': ceildiv(5 * ((f.b_tree_estimate_s or 0) + (f.b_graph_estimate_s or 0)), 4),
         'disk_bytes': storage, 'project_disk_bytes': project_storage,
         'current_storage_free_bytes': f.disk_free_b, 'ram_bytes': min(f.max_ram_mib, 6144) * MIB,
         'network_inference': False, 'live_dispatch': False,
@@ -332,7 +334,7 @@ def purpose_for(key, row, access):
         return 'G3'
     if row.get('pool') == 'A' or key in PROCESSING_SECONDS and access['branch'] == 'A':
         return 'A'
-    if row.get('pool') == 'graph' or key in ('bGraphCal', 'bSpatial', 'bGnn', 'bExtra'):
+    if row.get('pool') == 'graph' or key in ('bGraphCal', 'bGnn', 'bExtra'):
         return 'B-graph'
     if row.get('pool') == 'tree' or key in PROCESSING_SECONDS and access['branch'] == 'B':
         return 'B-tree'
@@ -342,6 +344,16 @@ def purpose_for(key, row, access):
 
 
 def needs_road(key, row, access):
+    if b4.dynamic_stage(key, row):
+        binding = access.get('features') or {}
+        groups = binding.get('groups')
+        require(type(groups) is list and 1 <= len(groups) <= 3 and groups[0] == 'F0'
+                and all(g in ('F1', 'F2', 'F3', 'F4', 'F5') for g in groups[1:])
+                and len(set(groups)) == len(groups)
+                and binding.get('uses_road') is ('F4' in groups)
+                and binding.get('parent') == b4.dynamic_stage(key, row)
+                and fingerprint_ok(binding.get('proof')), 'feature_evidence')
+        return 'F4' in groups
     return (purpose_for(key, row, access) == 'B-graph' or row.get('cfg') == 'F0+F4'
             or key in {'bGraph','bSpatial'})
 
@@ -401,23 +413,13 @@ def execution_blocker(key, row, access, authority, cost, *, now, expires, start,
     return None
 
 
-def capacity_blocker(authority, *, now, spent, active, cost, branch, since_a, since_b,
-                     new_a_open, external_wall, external_spent, raw_b_reserve,
-                     lifetime_disk, current_disk):
-    """Use current obligations at admission, reservation, queue and completion.
-
-    Plans at measurement exclude old open liabilities. New A work substitutes
-    for the measured A plan. B's reserve is consumed by B work only. Confirmed
-    work already performed spends project budget and shrinks the remainder;
-    it consumes no future wall time.
+def capacity_blocker(authority, *, now, spent, active, cost, remaining_a, remaining_b,
+                     external_wall, external_spent, lifetime_disk, current_disk):
+    """Charge current liabilities and unclaimed plan once. Only future
+    obligations count against the wall deadline, all costs against the parent.
     """
-    remaining_a = max(0, authority['A_plan_seconds'] - since_a - new_a_open
-                      - (cost['seconds'] if branch == 'A' else 0))
-    remaining_b = max(0, authority['B_reserved_seconds'] - since_b
-                      - (cost['seconds'] if branch == 'B' else 0))
-    keep_b = max(raw_b_reserve, remaining_b)
     open_seconds = active['seconds'] + cost['seconds']
-    base = open_seconds + keep_b + external_wall + authority['wrapup_seconds']
+    base = open_seconds + remaining_b + external_wall + authority['wrapup_seconds']
     if spent['seconds'] + external_spent + base + remaining_a > authority['project_seconds']:
         return 'admitted_project_seconds'
     if base + remaining_a > authority['wall_deadline'] - now:
