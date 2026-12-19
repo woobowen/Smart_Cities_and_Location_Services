@@ -1,0 +1,391 @@
+{
+  "ZIP ../a": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "unsafe member"
+  },
+  "ZIP /a": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "unsafe member"
+  },
+  "ZIP a\\b": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "unsafe member"
+  },
+  "ZIP FILE": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "duplicate path"
+  },
+  "direction equal sums": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "identity"
+  },
+  "station order": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "identity"
+  },
+  "clock +8": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "identity"
+  },
+  "changed mask": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "identity"
+  },
+  "view parent": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "view changed"
+  },
+  "view symlink": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "view changed"
+  },
+  "mean vs median": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": [
+      [
+        5.0,
+        5.0
+      ],
+      [
+        5.0,
+        6.666666666666667
+      ],
+      [
+        5.0,
+        5.0
+      ]
+    ]
+  },
+  "outlier": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "type fallback": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "all empty": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "empty training support"
+  },
+  "zero vs fallback HA86": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "station permutation": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "first": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "last": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "same slot different keys": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "D98": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "validation domain"
+  },
+  "current history": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "D-7"
+  },
+  "nearest day": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "D-7"
+  },
+  "shuffle": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "values only": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "binding mismatch at (0, 0, 0, 0, 0), count 768"
+  },
+  "foreign (0, 98)": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "foreign key"
+  },
+  "foreign (1, 11)": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "foreign key"
+  },
+  "foreign (1, 29)": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "foreign key"
+  },
+  "foreign (2, 0)": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "foreign key"
+  },
+  "foreign (2, 7)": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "foreign key"
+  },
+  "foreign (3, 1)": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "foreign key"
+  },
+  "fractional": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "key count or type"
+  },
+  "duplicate": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "duplicate"
+  },
+  "missing": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "key count or type"
+  },
+  "extra": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "key count or type"
+  },
+  "nan": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "nonfinite / precision"
+  },
+  "inf": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "nonfinite / precision"
+  },
+  "-inf": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "nonfinite / precision"
+  },
+  "clip": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": [
+      4,
+      8.0,
+      32.0,
+      12,
+      1,
+      1,
+      0.0,
+      2.0,
+      2.8284271247461903,
+      0.6666666666666666
+    ]
+  },
+  "zero denominator": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": [
+      2,
+      2.0,
+      4.0,
+      0,
+      2,
+      0,
+      2.0,
+      1.0,
+      1.4142135623730951,
+      null
+    ]
+  },
+  "empty": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "weight reversal": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "RMSE veto": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": [
+      0.9142857142857144,
+      1.0542431272854338,
+      0.6999999999999998,
+      0.9500000000000001
+    ]
+  },
+  "strict guards": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "lowest HA80 excluded": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "diagnostic alone": {
+    "expected": "reject",
+    "actual": "reject",
+    "reason": "no valid ranking"
+  },
+  "tie": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "overlap": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "equal thresholds": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "drop": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "week": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "synthetic event blocks": {
+    "expected": "accept",
+    "actual": "accept",
+    "detail": true
+  },
+  "sandbox": {
+    "checks": [
+      [
+        true,
+        [
+          "/sealed/teacher.zip",
+          "/runs/predictions.npz",
+          "/train.py",
+          "/home/private/test.npy",
+          "../truth.npz",
+          "/job/link",
+          "/proc/1/root/home/private/test.npy"
+        ],
+        [
+          [
+            3,
+            2,
+            22,
+            302
+          ],
+          "<f8",
+          "fddeaa94258a84a892393172278caee81d2d27c337ca3e9754e3367a337f5cb7"
+        ]
+      ],
+      [
+        true,
+        [
+          "/sealed/teacher.zip",
+          "/runs/predictions.npz",
+          "/train.py",
+          "/home/private/test.npy",
+          "../truth.npz",
+          "/job/link",
+          "/proc/1/root/home/private/test.npy"
+        ],
+        [
+          [
+            3,
+            2,
+            22,
+            302
+          ],
+          "<f8",
+          "fddeaa94258a84a892393172278caee81d2d27c337ca3e9754e3367a337f5cb7"
+        ]
+      ],
+      [
+        true,
+        [
+          "/sealed/teacher.zip",
+          "/runs/predictions.npz",
+          "/train.py",
+          "/home/private/test.npy",
+          "../truth.npz",
+          "/job/link",
+          "/proc/1/root/home/private/test.npy"
+        ],
+        [
+          [
+            3,
+            2,
+            22,
+            302
+          ],
+          "<f8",
+          "fddeaa94258a84a892393172278caee81d2d27c337ca3e9754e3367a337f5cb7"
+        ]
+      ],
+      [
+        true,
+        [
+          "/sealed/teacher.zip",
+          "/runs/predictions.npz",
+          "/train.py",
+          "/home/private/test.npy",
+          "../truth.npz",
+          "/job/link",
+          "/proc/1/root/home/private/test.npy"
+        ],
+        [
+          [
+            3,
+            2,
+            22,
+            302
+          ],
+          "<f8",
+          "fddeaa94258a84a892393172278caee81d2d27c337ca3e9754e3367a337f5cb7"
+        ]
+      ]
+    ],
+    "current_changed": 0,
+    "legal_lag_changed": 30804
+  }
+}

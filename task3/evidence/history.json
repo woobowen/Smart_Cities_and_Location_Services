@@ -1,0 +1,252 @@
+{
+  "baseline": "a49b26945024ae1afce53c7774a39e7273e564d7",
+  "initial_status_sha256": "d39ee250b4dbc27d1387349613c87a06da525dd205efbc13d42771961e42b191",
+  "initial": {
+    "staged": 0,
+    "deleted": 1,
+    "untracked": 14
+  },
+  "before_runs": {
+    "probe_seal": 1,
+    "probe_failed_readonly_errno": 1,
+    "probe_training": 1,
+    "probe_prediction_d93": 1,
+    "probe_scores": 0
+  },
+  "runs": [
+    {
+      "freeze": {
+        "bwrap": "bubblewrap 0.9.0",
+        "files": {
+          "compare.py": "72c645b862abc3cf50afc4739d777f632c2468b95b1b1eba6cf1424b9f73ea66",
+          "contract.md": "998f9e34c1578dff30ca93557b00cbf88b8fbb6c6e487bd554e515d888b2a589",
+          "main.py": "fd2be3f205a0d65e00e67f68f233b5388513b4ce9196c9faeaa9b6fedb62494c",
+          "reference.py": "8fcc1a03d68d776705e827ab6df6e9ce9b43fae35e78a8247080043d9fd3ff80",
+          "run.py": "053dbd56d69da7896a85faeb721fc6607dc9b87135f09b4872b0726ca3f755a8",
+          "seal.py": "09d389c3a5c9f84571d5b0f66e3aa5addb1f9bfe5b197370d458cfa6cebf82ec",
+          "test_cases.py": "e47e875163ccf5a4039778cc770872393f510655530238b1c6db060f788486fb",
+          "worker.py": "7f6f959d3333e9105f911acf89d2b56ee68ae0ba67b67ddd77b2a9520b1dfb57"
+        },
+        "numpy": "1.26.4",
+        "python": "3.12.3",
+        "run": "R1a",
+        "start": "2026-12-19T12:08:29.071703+00:00",
+        "system": "6.18.33.2-microsoft-standard-WSL2"
+      },
+      "trace": "f88bcc1d1fbbdeb0bea621d822d3b77f0e18f021f15cf27542773eed247868c7",
+      "contract": {
+        "at": "2026-12-19T12:08:29.073682+00:00",
+        "stage": "contract",
+        "sha": "6016b4cc07839b999969c9acbfd1254f75d4f7874b7ba7f1a8cf1323af26ae07"
+      },
+      "end": {
+        "at": "2026-12-19T12:08:46.481683+00:00",
+        "stage": "verified",
+        "seconds": 14.60855977099709,
+        "process_kib": 149688,
+        "max_child_kib": 149688,
+        "retained": [
+          10150141,
+          10231808
+        ]
+      },
+      "locks": [
+        "2026-12-19T12:08:33.104566+00:00",
+        "2026-12-19T12:08:35.200596+00:00"
+      ],
+      "first_score": "2026-12-19T12:08:41.977030+00:00",
+      "peak_stage": 5726208,
+      "scores": "263a56a89abe09fc2398225c568238f294ee8ca03ea76c06d8c21335d2757856",
+      "effects": "b5ccb25560abccb921d9e5fc9e780b3cd732ffb933defab581e6dc571dde0621",
+      "status": "superseded before eligibility helper fix"
+    },
+    {
+      "freeze": {
+        "bwrap": "bubblewrap 0.9.0",
+        "files": {
+          "compare.py": "72c645b862abc3cf50afc4739d777f632c2468b95b1b1eba6cf1424b9f73ea66",
+          "contract.md": "998f9e34c1578dff30ca93557b00cbf88b8fbb6c6e487bd554e515d888b2a589",
+          "main.py": "e083bdf01776673d723adf9b5afe904cdcc1fc4995e2ec5bf2434011afa89229",
+          "reference.py": "8fcc1a03d68d776705e827ab6df6e9ce9b43fae35e78a8247080043d9fd3ff80",
+          "release.py": "5f8c121da39d536c3882541f4a6b6b42c3c06bcd6f977a836ba1f114aa0d9b2f",
+          "run.py": "313e76f7f871bf43910444a310aa55709d387dc49df39d7172f865f2ea750710",
+          "seal.py": "2ae74277f5f362e5ab199e96c8eb9f271b0248892b62fccb8dab3a20cb6bad61",
+          "test_cases.py": "ab9e22cfd160c942cbe95ea669dd24b556ce040ff4868ed8bca5793cfe090a10",
+          "worker.py": "7f6f959d3333e9105f911acf89d2b56ee68ae0ba67b67ddd77b2a9520b1dfb57"
+        },
+        "numpy": "1.26.4",
+        "python": "3.12.3",
+        "run": "R1b",
+        "start": "2026-12-19T12:10:43.285662+00:00",
+        "system": "6.18.33.2-microsoft-standard-WSL2"
+      },
+      "trace": "b00fe834371a8e04b067d5ef9d40885a2f1348cae3a8fdce5e6264db2c21efcc",
+      "contract": {
+        "at": "2026-12-19T12:10:43.287450+00:00",
+        "stage": "contract",
+        "sha": "e9f869b80b7a06576877f5f43c0b4bd65d5d529a6d6e971971bf08d3fa01d08d"
+      },
+      "end": {
+        "at": "2026-12-19T12:10:56.861373+00:00",
+        "stage": "verified",
+        "seconds": 13.585615641000913,
+        "process_kib": 149796,
+        "max_child_kib": 149796,
+        "retained": [
+          10154850,
+          10240000
+        ]
+      },
+      "locks": [
+        "2026-12-19T12:10:47.004323+00:00",
+        "2026-12-19T12:10:48.971104+00:00"
+      ],
+      "first_score": "2026-12-19T12:10:52.772934+00:00",
+      "peak_stage": 5730304,
+      "scores": "263a56a89abe09fc2398225c568238f294ee8ca03ea76c06d8c21335d2757856",
+      "effects": "b5ccb25560abccb921d9e5fc9e780b3cd732ffb933defab581e6dc571dde0621",
+      "status": "superseded before fallback evidence fix"
+    },
+    {
+      "freeze": {
+        "bwrap": "bubblewrap 0.9.0",
+        "files": {
+          "compare.py": "72c645b862abc3cf50afc4739d777f632c2468b95b1b1eba6cf1424b9f73ea66",
+          "contract.md": "998f9e34c1578dff30ca93557b00cbf88b8fbb6c6e487bd554e515d888b2a589",
+          "main.py": "e083bdf01776673d723adf9b5afe904cdcc1fc4995e2ec5bf2434011afa89229",
+          "reference.py": "8fcc1a03d68d776705e827ab6df6e9ce9b43fae35e78a8247080043d9fd3ff80",
+          "release.py": "5f8c121da39d536c3882541f4a6b6b42c3c06bcd6f977a836ba1f114aa0d9b2f",
+          "run.py": "313e76f7f871bf43910444a310aa55709d387dc49df39d7172f865f2ea750710",
+          "seal.py": "2ae74277f5f362e5ab199e96c8eb9f271b0248892b62fccb8dab3a20cb6bad61",
+          "test_cases.py": "ab9e22cfd160c942cbe95ea669dd24b556ce040ff4868ed8bca5793cfe090a10",
+          "worker.py": "7f6f959d3333e9105f911acf89d2b56ee68ae0ba67b67ddd77b2a9520b1dfb57"
+        },
+        "numpy": "1.26.4",
+        "python": "3.12.3",
+        "run": "R1c",
+        "start": "2026-12-19T12:11:21.116370+00:00",
+        "system": "6.18.33.2-microsoft-standard-WSL2"
+      },
+      "trace": "c103637b8d274059a23ed5a5d290ecd513541351ab64fa96abc218e046fabf24",
+      "contract": {
+        "at": "2026-12-19T12:11:21.118033+00:00",
+        "stage": "contract",
+        "sha": "72d1b0e3ee7abb2bf1d7a8ee15cfff66f998e7b551adfd497c65163c64039e20"
+      },
+      "end": {
+        "at": "2026-12-19T12:11:34.762670+00:00",
+        "stage": "verified",
+        "seconds": 13.646348930000386,
+        "process_kib": 149624,
+        "max_child_kib": 149624,
+        "retained": [
+          10154850,
+          10240000
+        ]
+      },
+      "locks": [
+        "2026-12-19T12:11:24.826354+00:00",
+        "2026-12-19T12:11:26.763287+00:00"
+      ],
+      "first_score": "2026-12-19T12:11:30.494940+00:00",
+      "peak_stage": 5730304,
+      "scores": "263a56a89abe09fc2398225c568238f294ee8ca03ea76c06d8c21335d2757856",
+      "effects": "b5ccb25560abccb921d9e5fc9e780b3cd732ffb933defab581e6dc571dde0621",
+      "status": "replay R1b"
+    },
+    {
+      "freeze": {
+        "bwrap": "bubblewrap 0.9.0",
+        "files": {
+          "compare.py": "bb5be46f3b618b932f60c28bafa95fabc3682ee684fe7fd2ba1f75d94da03b51",
+          "contract.md": "998f9e34c1578dff30ca93557b00cbf88b8fbb6c6e487bd554e515d888b2a589",
+          "main.py": "e083bdf01776673d723adf9b5afe904cdcc1fc4995e2ec5bf2434011afa89229",
+          "reference.py": "8fcc1a03d68d776705e827ab6df6e9ce9b43fae35e78a8247080043d9fd3ff80",
+          "release.py": "5f8c121da39d536c3882541f4a6b6b42c3c06bcd6f977a836ba1f114aa0d9b2f",
+          "run.py": "313e76f7f871bf43910444a310aa55709d387dc49df39d7172f865f2ea750710",
+          "seal.py": "2ae74277f5f362e5ab199e96c8eb9f271b0248892b62fccb8dab3a20cb6bad61",
+          "test_cases.py": "ab9e22cfd160c942cbe95ea669dd24b556ce040ff4868ed8bca5793cfe090a10",
+          "worker.py": "7f6f959d3333e9105f911acf89d2b56ee68ae0ba67b67ddd77b2a9520b1dfb57"
+        },
+        "numpy": "1.26.4",
+        "python": "3.12.3",
+        "run": "R1d",
+        "start": "2026-12-19T12:12:52.720820+00:00",
+        "system": "6.18.33.2-microsoft-standard-WSL2"
+      },
+      "trace": "8f2c03b031f07e741808e58a96c19228192bcd43cd715d47dca054a24f8f1fb9",
+      "contract": {
+        "at": "2026-12-19T12:12:52.722937+00:00",
+        "stage": "contract",
+        "sha": "7b02ba056eec955feadb9eae79d67c7b36206311e441477c99bf3d2f800d65b9"
+      },
+      "end": {
+        "at": "2026-12-19T12:13:07.646778+00:00",
+        "stage": "verified",
+        "seconds": 14.926562394000939,
+        "process_kib": 149588,
+        "max_child_kib": 149588,
+        "retained": [
+          10153811,
+          10240000
+        ]
+      },
+      "locks": [
+        "2026-12-19T12:12:56.893086+00:00",
+        "2026-12-19T12:12:59.152519+00:00"
+      ],
+      "first_score": "2026-12-19T12:13:03.046792+00:00",
+      "peak_stage": 5730304,
+      "scores": "263a56a89abe09fc2398225c568238f294ee8ca03ea76c06d8c21335d2757856",
+      "effects": "b5ccb25560abccb921d9e5fc9e780b3cd732ffb933defab581e6dc571dde0621",
+      "status": "active"
+    },
+    {
+      "freeze": {
+        "bwrap": "bubblewrap 0.9.0",
+        "files": {
+          "compare.py": "bb5be46f3b618b932f60c28bafa95fabc3682ee684fe7fd2ba1f75d94da03b51",
+          "contract.md": "998f9e34c1578dff30ca93557b00cbf88b8fbb6c6e487bd554e515d888b2a589",
+          "main.py": "e083bdf01776673d723adf9b5afe904cdcc1fc4995e2ec5bf2434011afa89229",
+          "reference.py": "8fcc1a03d68d776705e827ab6df6e9ce9b43fae35e78a8247080043d9fd3ff80",
+          "release.py": "5f8c121da39d536c3882541f4a6b6b42c3c06bcd6f977a836ba1f114aa0d9b2f",
+          "run.py": "313e76f7f871bf43910444a310aa55709d387dc49df39d7172f865f2ea750710",
+          "seal.py": "2ae74277f5f362e5ab199e96c8eb9f271b0248892b62fccb8dab3a20cb6bad61",
+          "test_cases.py": "ab9e22cfd160c942cbe95ea669dd24b556ce040ff4868ed8bca5793cfe090a10",
+          "worker.py": "7f6f959d3333e9105f911acf89d2b56ee68ae0ba67b67ddd77b2a9520b1dfb57"
+        },
+        "numpy": "1.26.4",
+        "python": "3.12.3",
+        "run": "R1e",
+        "start": "2026-12-19T12:13:08.100526+00:00",
+        "system": "6.18.33.2-microsoft-standard-WSL2"
+      },
+      "trace": "df17e60e5449c1b0f79b6595aac7eb4cb9bd0315cdad1da41db5509d599d755c",
+      "contract": {
+        "at": "2026-12-19T12:13:08.102663+00:00",
+        "stage": "contract",
+        "sha": "d33ac4250dbf508bb128e1ec29356682f9a2e22744d88d1a5a32feba715db380"
+      },
+      "end": {
+        "at": "2026-12-19T12:13:26.050420+00:00",
+        "stage": "verified",
+        "seconds": 14.984272492001764,
+        "process_kib": 149692,
+        "max_child_kib": 149692,
+        "retained": [
+          10153811,
+          10240000
+        ]
+      },
+      "locks": [
+        "2026-12-19T12:13:12.254984+00:00",
+        "2026-12-19T12:13:14.293119+00:00"
+      ],
+      "first_score": "2026-12-19T12:13:18.346223+00:00",
+      "peak_stage": 5730304,
+      "scores": "263a56a89abe09fc2398225c568238f294ee8ca03ea76c06d8c21335d2757856",
+      "effects": "b5ccb25560abccb921d9e5fc9e780b3cd732ffb933defab581e6dc571dde0621",
+      "status": "replay R1d"
+    }
+  ]
+}

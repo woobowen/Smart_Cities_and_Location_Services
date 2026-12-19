@@ -1,0 +1,249 @@
+{
+  "brief": [
+    "4d9f51b17c45d7c6cd3816b4b9cafeb38add522cc0edcd6db2c066c6dd1acba1",
+    9
+  ],
+  "nested": {
+    "inputs/SC_LAB3_D0_2_DESIGN_REVIEW_20261219.zip": {
+      "sha256": "082572f251bbc802db2ae8764d815af9a83ee980c6e420b62a9b79ae608fb1e2",
+      "bytes": 204710,
+      "members": 54
+    },
+    "inputs/SC_LAB3_D02_Second_Review_20261219.zip": {
+      "sha256": "eee4faf0ffcf512d4705a6848416d7bfd0b0bf89cc6ab8c025cce7cd57164c8b",
+      "bytes": 25308,
+      "members": 8
+    }
+  },
+  "ledger_sha": "0be9c9478964d0bec8e512c5d93ab5ad9b10a582042d3ce0cabeadd97e1e5a4b",
+  "teacher": {
+    "实验3-进阶题.zip": {
+      "sha256": "549b238f6fdf60e1f80dcf70913a2ba9d2d6b24ea3e0c1c763ded21c9c75b0ba",
+      "bytes": 88767000,
+      "entries": 230,
+      "effective": 96,
+      "pages": 21,
+      "notes": 19
+    },
+    "实验3基础题.zip": {
+      "sha256": "8c603cd375406a8248fb3f75cd35a349cdf632173b93b4bed52397a4c5f7d6d8",
+      "bytes": 8183914,
+      "entries": 59,
+      "effective": 3,
+      "pages": 16,
+      "notes": 9
+    }
+  },
+  "used": {
+    "实验3-进阶版/data/metroflow_30min.npz": {
+      "bytes": 4966671,
+      "sha256": "e1d9b42f5c3cb9560ccb9df5e909c719176e6725ff957c459964e8ca5046e7f0",
+      "crc": 2297340800
+    },
+    "实验3-进阶版/data/workday_calendar.csv": {
+      "bytes": 1367,
+      "sha256": "d5c2bd28f4636f48a4ca7dc23ccf29f41d7c3e598411ad3a950702d08da03a8a",
+      "crc": 4247531564
+    },
+    "实验3-进阶版/data/shanghai_weatherHourly.csv": {
+      "bytes": 146252,
+      "sha256": "00ec3c9f3e1f89d28ad302402d9671bc7a3623fc0cba539510d857c93db37ca3",
+      "crc": 3785998790
+    },
+    "实验3-进阶版/data/stationInfo.csv": {
+      "bytes": 19872,
+      "sha256": "a180d4582b696ed5fb70d5d5544bab7a6b6ceecc22bdefb100108c9a15b64fe4",
+      "crc": 909934149
+    }
+  },
+  "excluded": [
+    "offline_train_days",
+    "offline_train_ratio",
+    "station_clusters",
+    "station_features"
+  ],
+  "arrays": {
+    "flows": {
+      "shape": [
+        123,
+        34,
+        302,
+        2
+      ],
+      "dtype": "<f4",
+      "C_sha256": "a44e140fdf83478f9ec03ab025760e17528f531966c3467c73222612b040d004"
+    },
+    "workday": {
+      "shape": [
+        123
+      ],
+      "dtype": "|i1",
+      "C_sha256": "2236c6868aabcebbfe3edbeff2d9684267743b245cac90483d479f490a06bc3f"
+    },
+    "calendar": {
+      "shape": [
+        123,
+        34,
+        5
+      ],
+      "dtype": "<f4",
+      "C_sha256": "3fdaea620005694360ba4c4569b9dd689832308a9750e3884ad7d3ad72383344"
+    },
+    "station_ids": {
+      "shape": [
+        302
+      ],
+      "dtype": "<i8",
+      "C_sha256": "6cd100b1d3e17cf9840d6a1e6ac8e872f0a4053f941ca4ce7f451fd508c5fe9f"
+    },
+    "timestamps_ns": {
+      "shape": [
+        123,
+        34
+      ],
+      "dtype": "<i8",
+      "C_sha256": "def2c7a8ad63ff41dba138ea2eb4d3a555beff0730402eaf753be53dc82924b9"
+    },
+    "weather": {
+      "shape": [
+        123,
+        34,
+        4
+      ],
+      "dtype": "<f4",
+      "C_sha256": "b5154480f3bd2c9851da6fa088785da456ccddc09cd4b4e01c6be1990079ad27"
+    },
+    "adjacency": {
+      "shape": [
+        302,
+        302
+      ],
+      "dtype": "<f4",
+      "C_sha256": "0efeb764070d1abbe1b7c2733ec96e099704807ae34fb233edc6c9a90edf482c"
+    },
+    "event_flags": {
+      "shape": [
+        123,
+        34,
+        4
+      ],
+      "dtype": "|i1",
+      "C_sha256": "c259561e7d98758f7a207098c674a25001a9f2f2cecf2915ef1f10f6c8d98665"
+    }
+  },
+  "days_checked": 123,
+  "daily_mismatch": 0,
+  "totals": [
+    728868609,
+    728868609
+  ],
+  "range": [
+    0,
+    17802
+  ],
+  "directions": [
+    "46482ea77c06e143af809c393d0a2be364b229dcf2688064494795092e8b4eda",
+    "5dc39b2fb7230a4a50117496c93cbf5d50900abf7e52ae0dc742253387c390d7"
+  ],
+  "clocks": [
+    4182,
+    "2017-05-01T06:00:00.000000000",
+    "2017-08-31T22:30:00.000000000"
+  ],
+  "calendar_error": [
+    0.0,
+    2.3212044342191263e-07,
+    4.366428958957336e-07,
+    1.3965568834706232e-07,
+    3.888313069577709e-07
+  ],
+  "graph": {
+    "directed": 694,
+    "loops": 0,
+    "duplicates": 0,
+    "out_of_range": 0,
+    "asymmetric": 4,
+    "union": 349,
+    "max_degree": 7,
+    "error": 2.9802322387695312e-08,
+    "structure_diff": 0,
+    "cache_asymmetric": 0
+  },
+  "weather": {
+    "rows": 2952,
+    "duplicate": 0,
+    "sorted": true,
+    "columns": [
+      "temperature_2m",
+      "apparent_temperature",
+      "rain",
+      "wind_speed_10m"
+    ],
+    "mismatch": 0,
+    "training_slots": 2924,
+    "f64": [
+      1.149999976158142,
+      20.776279258728028,
+      17.228611946105957,
+      40.0426139831543
+    ],
+    "direct": [
+      1.149999976158142,
+      20.776279258728028,
+      17.228611946105957,
+      40.0426139831543
+    ],
+    "sorted_q": [
+      1.149999976158142,
+      20.776279258728028,
+      17.228611946105957,
+      40.0426139831543
+    ],
+    "delta": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "flag_diff": [
+      0,
+      0,
+      0
+    ]
+  },
+  "quality": {
+    "median": 6861117.5,
+    "low": {
+      "2017-05-04": [
+        1,
+        11132
+      ],
+      "2017-05-08": [
+        1,
+        3470
+      ],
+      "2017-05-09": [
+        1,
+        7453
+      ],
+      "2017-06-16": [
+        1,
+        24940
+      ],
+      "2017-06-27": [
+        1,
+        964
+      ],
+      "2017-06-28": [
+        1,
+        6840
+      ]
+    }
+  },
+  "full_identity_passes": 1,
+  "business_test_reads": 0,
+  "projection_checks": [
+    883048,
+    123216
+  ]
+}
