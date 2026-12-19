@@ -281,7 +281,7 @@ class Plan:
 
 
 @dataclass
-class Book:
+class _HistoricalBook:
     """Single-writer symbolic ledger. There is no training or scheduler adapter.
 
     Actors, resources and signed scope decisions must be authenticated by a

@@ -1,3 +1,25 @@
+# 实验三 R1.5.1 排程与账本
+
+现行工程入口仅用于合成试验。运行研究需后续授权及独立的真实资源、角色和数据分区验证。当前入口为 [Ledger](ledger.py) 与 [CurrentPlan](routes.py)，权限与事务见 [账本说明](LEDGER.md)，冻结合同与试验边界见 [R1.5.1 审核入口](../review/r151.md)，只接受 full 父任务。B 的 development、独立授权 time 或 full 属同一任务下的分项投影。原 numeric 五臂和 [plan.py](plan.py) 的 Book 为历史反例与回归夹具，不提供当前许可或运行机会。
+
+```bash
+python3 -B task3/schedule/check.py
+python3 -B task3/schedule/test_ledger.py
+python3 -B task3/schedule/test_lifecycle.py
+python3 -B task3/schedule/test_routes.py
+```
+
+check 和 test_ledger 重验 R1/R1.5 的历史工程契约，保留 [原 R1 固定证据](../evidence/schedule.json)。test_lifecycle 核当前预扣、运行和结算、权限和撤回、持久化和重开、事故与重放。test_routes 行为是独立合成替身，验证真实接口在缺件、重开和续审下的可达路径，且能拒绝错路、重领和提前解封。正式完整合同与机器可读配置图在该轮统一审核 ZIP 中。
+
+- 当前权限一直核到结算，旧磁盘快照的许可不能复活。资源总账、分池、当前余额、在途及基础题专用时间预留分开。持久成功或未决对账与任务正式科学状态分开。
+- H.42 只由学生入口共同领取 G1b 的一次真实名额模拟。全部标明合成，不连接训练器。保持历史 11/N15 的 9→12→17→33 组间顺序。H/SE 权重后的 G1c 各有后验，锁前须已完成 G2 开发凭证。
+- A/B 有各自科学锁。锁后只可按同一清单续签执行授权和复核同字节备份。A7 一次确认。B 预测、模板核证、真值计分各自判断。局部投影只读。
+- 模型推理与向量获取仅在未来获批的合法本地离线条件下执行，本轮未启。项目没有付费实验调用或学校 API 的领取渠道。以前的外服与 credits 只属于历史方案。需要追溯时用 [R1.5 固定排程说明](https://github.com/woobowen/Smart_Cities_and_Location_Services/blob/4907e4d4ee330f3fae5d4263b2e615cc6ea93c49/task3/schedule/README.md) 和本轮审核包历史索引。
+
+## 历史 R1.5 说明（供固定版本复验）
+
+以下全文保留 R1.5 当时措辞和数字。在线服务假设、独立 numeric 和旧 Book 规则均只作历史定位，现行执行依据上面的 R1.5.1 入口。
+
 # 第 11 项与 N15 共用的执行顺序修订
 
 本目录包含静态排程与 R1.5 单账本工程演练。当前许可覆盖合成状态、虚构产物和故障测试。未来正式任务需获批长任务、真实输入与现场资源凭据。获批范围内的阶段作为同一父任务的内部检查点。

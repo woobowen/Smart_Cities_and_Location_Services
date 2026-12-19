@@ -13,7 +13,7 @@ from time import time
 from unittest.mock import patch
 
 from check import capacity, through
-from plan import Book, FLOOR, NUMERIC, CONTROLS, Plan, REPEATS, TRIGGERS
+from plan import _HistoricalBook as Book, FLOOR, NUMERIC, CONTROLS, Plan, REPEATS, TRIGGERS
 
 IDENTITY = sha256(b'synthetic v1 scope and immutable run fingerprint').hexdigest()
 BACKUP = dict(weights=b'2', validation=b'408', metrics=b'4', metadata=b'toy scalar')

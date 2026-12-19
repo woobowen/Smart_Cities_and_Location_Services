@@ -10,7 +10,7 @@ from statistics import median
 from tempfile import TemporaryDirectory
 from time import time
 
-from plan import (Book, CONTROLS, EXTRA, FLOOR, NUMERIC, Plan, REPEATS, SEEDS,
+from plan import (_HistoricalBook as Book, CONTROLS, EXTRA, FLOOR, NUMERIC, Plan, REPEATS, SEEDS,
                   TIERS, old_witness)
 
 CASES = []

@@ -5,17 +5,26 @@ from datetime import date, timedelta
 import hashlib
 import json
 import math
+from os.path import abspath
 from pathlib import Path
 import re
 import subprocess
 import sys
 
-BASE = Path(__file__).resolve().parents[1]
+ENTRY = Path(abspath(__file__))
+if ENTRY.resolve()!=ENTRY or not ENTRY.is_file():
+    raise ValueError('public verifier path')
+BASE = ENTRY.parents[1]
 E = BASE/'evidence'
 F = E/'full'
 ARMS = ['HA86','HA80','MED86','WEEK7']
 EPS = 1e-9
-PIN = BASE/'review/r15_manifest.json'
+PIN = BASE/'review/r151_manifest.json'
+LEGACY_PIN = BASE/'review/r15_manifest.json'
+R15_MANIFEST_SHA = '92d068dcd4e8288e6b4c5efdf233689cccfa58aa8f7aceb8ba85a4b9f3f5ce87'
+R15_FILE_MAP_SHA = 'ba5f4a32b748711fcaef1f7facdea8190a2d24335fa961105fdc4a00362c40fc'
+R1_CONTRACT_SHA = '998f9e34c1578dff30ca93557b00cbf88b8fbb6c6e487bd554e515d888b2a589'
+FROZEN_R15 = '4907e4d4ee330f3fae5d4263b2e615cc6ea93c49'
 FROZEN_R1 = '9a7ff4132e399c3b8879c6b7908ef3bf09d7cfa8'
 
 
@@ -58,28 +67,47 @@ def check_examples(got,saved,historical=False):
 def paths_check(base,paths):
     for path,digest in paths.items():
         p = base/path
-        require(p.resolve().is_relative_to(base) and p.is_file() and not p.is_symlink()
-                and sha(p)==digest,path)
+        require(p.is_relative_to(base) and p.resolve()==p and p.is_file()
+                and not p.is_symlink() and sha(p)==digest,path)
+
+
+def anchored_manifest(path=LEGACY_PIN):
+    paths_check(path.parent, {path.name:R15_MANIFEST_SHA})
+    manifest=read(path)
+    require(manifest['schema']=='R1.5 public source/v1' and manifest['frozen_r1']==FROZEN_R1,
+            'historical manifest identity')
+    return manifest
+
+
+def check_snapshot(base,expected,label):
+    require({p.relative_to(base).as_posix() for p in base.rglob('*') if p.is_file()}==set(expected),label)
+    paths_check(base,expected)
 
 
 def verify_version(base,historical,manifest):
-    require(manifest['schema']=='R1.5 public source/v1' and manifest['frozen_r1']==FROZEN_R1,'manifest identity')
-    r1 = manifest['historical']
-    require(len(r1)==36,'R1 source coverage')
-    changed = manifest['candidate']
+    # This independent fixed digest is not taken from the mutable candidate
+    # manifest. Check the file read by this invocation before running code.
+    paths_check(base, {'review/contract.md':R1_CONTRACT_SHA})
+    require(manifest['schema']=='R1.5.1 public source/v1' and manifest['frozen_r15']==FROZEN_R15,
+            'manifest identity')
+    old=anchored_manifest()
+    r1=old['historical']
+    require(len(r1)==36 and r1['review/contract.md']==R1_CONTRACT_SHA,'R1 source coverage')
+    r15=manifest['historical_r15']
+    require(len(r15)==40 and hashlib.sha256(canonical(r15)).hexdigest()==R15_FILE_MAP_SHA,
+            'R1.5 fixed file map')
     if historical:
-        require({str(p.relative_to(base)) for p in base.rglob('*') if p.is_file()}==set(r1),
-                'use the untouched 36-file historical task3 snapshot')
-        paths_check(base,r1)
+        check_snapshot(base,r1,'use the untouched 36-file historical task3 snapshot')
     else:
-        expected = {str(p.relative_to(base)) for name in ('advanced','schedule')
-                    for p in (base/name).glob('*.py')}
+        changed=manifest['candidate']
+        expected={p.relative_to(base).as_posix() for folder in ('advanced','schedule','review')
+                  for p in (base/folder).glob('*.py')}
         require(expected<=changed.keys(),'candidate executable coverage')
-        paths_check(base,changed)
         paths_check(base,{k:d for k,d in r1.items() if k.startswith('evidence/')})
+        paths_check(base,changed)
 
 
-def checks(historical,manifest):
+def checks(historical,manifest,legacy):
     for source,params,receipt in [('advanced/test_cases.py',[],'cases'),
                                   ('advanced/reference.py',['selftest'],'reference_cases'),
                                   ('schedule/check.py',[],'schedule')]:
@@ -115,7 +143,7 @@ def checks(historical,manifest):
     freeze = read(F/'freeze.json')
     for name,digest in freeze['files'].items():
         old_path = ('advanced/' if name.endswith('.py') else 'review/')+name
-        require(manifest['historical'][old_path]==digest,name)
+        require(legacy['historical'][old_path]==digest,name)
     events = [json.loads(s) for s in (F/'events.jsonl').read_text().splitlines()]
     steps = {r['stage']:i for i,r in enumerate(events)}
     require(len(steps)==len(events) and steps['contract']<steps['admit'] and
@@ -216,20 +244,41 @@ def references():
 
 if __name__=='__main__':
     p = argparse.ArgumentParser()
-    p.add_argument('--historical',type=Path,help='path to an untouched fixed R1 task3 snapshot')
+    modes = p.add_mutually_exclusive_group()
+    modes.add_argument('--historical',type=Path,help='path to the untouched fixed R1 task3 snapshot')
+    modes.add_argument('--historical-r15',type=Path,help='path to the untouched fixed R1.5 task3 snapshot')
     args = p.parse_args()
+    require(PIN.resolve()==PIN and PIN.is_file() and not PIN.is_symlink(),'current manifest path')
     manifest = read(PIN)
+    require(type(manifest) is dict and manifest.get('schema')=='R1.5.1 public source/v1'
+            and manifest.get('frozen_r15')==FROZEN_R15,'manifest identity')
+    legacy = anchored_manifest()
     historical = args.historical is not None
-    if historical:
-        BASE = args.historical.resolve()
-        E = BASE/'evidence'
-        F = E/'full'
-    verify_version(BASE,historical,manifest)
-    n = checks(historical,manifest)
+    version = 'R1.5.1'
+    if args.historical_r15:
+        BASE = Path(abspath(args.historical_r15))
+        require(BASE.is_dir() and BASE.resolve()==BASE,'historical R1.5 path')
+        paths_check(BASE, {'review/contract.md':R1_CONTRACT_SHA})
+        old=manifest['historical_r15']
+        require(manifest['frozen_r15']==FROZEN_R15 and len(old)==40
+                and hashlib.sha256(canonical(old)).hexdigest()==R15_FILE_MAP_SHA,'R1.5 fixed file map')
+        check_snapshot(BASE,old,'use the untouched 40-file historical R1.5 task3 snapshot')
+        version = 'R1.5'
+    elif historical:
+        BASE = Path(abspath(args.historical))
+        require(BASE.is_dir() and BASE.resolve()==BASE,'historical R1 path')
+        verify_version(BASE,True,manifest)
+        version='R1'
+    else:
+        verify_version(BASE,False,manifest)
+    E = BASE/'evidence'
+    F = E/'full'
+    n = checks(historical,manifest if version=='R1.5.1' else legacy,legacy)
     if not historical:
         ledger = json.loads(subprocess.check_output([sys.executable,'-B',BASE/'schedule/test_ledger.py']))
-        require(ledger['count']>0 and ledger['count']==len(ledger['rows']),'dynamic ledger')
+        require(ledger['count']==55 and ledger['count']==len(ledger['rows'])
+                and all(row['exit_code']==0 for row in ledger['rows']),'historical R31 regressions')
     choice = tables()
     references()
     print(json.dumps(dict(offline=True,static=n,aggregates=4*637,registry=1224,
-                          choice=choice,issues=30,acceptance=38,receipt='R1' if historical else 'R1.5')))
+                          choice=choice,issues=30,acceptance=38,receipt=version)))
