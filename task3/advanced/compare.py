@@ -29,11 +29,26 @@ def dump(p,data):
         f.write('\n')
 
 
+class ExactError(ValueError):
+    """Machine-readable exact comparison failure with stable human text."""
+
+    def __init__(self, kind, key, **fields):
+        self.detail = dict(schema='R1.5 exact/v1', kind=kind, key=key, **fields)
+        if kind=='schema':
+            super().__init__(key+' schema')
+        else:
+            super().__init__(f"{key} mismatch at {tuple(fields['first'])}, count {fields['count']}")
+
+
 def exact(a,b,key):
-    need(a.dtype==b.dtype and a.shape==b.shape,key+' schema')
+    if a.dtype!=b.dtype or a.shape!=b.shape:
+        raise ExactError('schema',key,
+                         expected=dict(dtype=a.dtype.str,shape=list(a.shape)),
+                         actual=dict(dtype=b.dtype.str,shape=list(b.shape)))
     if not np.array_equal(a,b):
-        first = tuple(np.argwhere(a!=b)[0])
-        raise ValueError(f'{key} mismatch at {first}, count {np.count_nonzero(a!=b)}')
+        differences = a!=b
+        first = [int(v) for v in np.argwhere(differences)[0]]
+        raise ExactError('mismatch',key,first=first,count=int(np.count_nonzero(differences)))
     return dict(values=a.size,mismatch=0,max_abs=0,first=None,sha256=hashlib.sha256(a.tobytes()).hexdigest())
 
 

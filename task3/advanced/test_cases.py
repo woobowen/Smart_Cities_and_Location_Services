@@ -26,6 +26,8 @@ def test():
             fn(*args)
         except (ValueError,TypeError) as e:
             log[key] = dict(expected='reject',actual='reject',reason=str(e))
+            if isinstance(e,compare.ExactError):
+                log[key]['error'] = e.detail
         else:
             raise AssertionError(key)
     for n in ['../a','/a','a\\b','FILE']:

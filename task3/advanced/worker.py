@@ -1,6 +1,10 @@
 """Run inside the mount and network namespace. Record Python opens, not syscalls."""
 import os
+import errno
+import platform
+import socket
 import sys
+import sysconfig
 
 sys.path.insert(0,'/deps')
 import numpy as np
@@ -32,6 +36,12 @@ except OSError as e:
         raise
 if 'R1_FORBIDDEN' in os.environ:
     raise RuntimeError('host environment')
+with socket.socket() as probe:
+    probe.settimeout(1.0)
+    blocked = probe.connect_ex(('127.0.0.1',int(sys.argv.pop())))
+if blocked not in (errno.ENETUNREACH,errno.EHOSTUNREACH,errno.ECONNREFUSED):
+    raise RuntimeError(f'host loopback isolation: connect_ex={blocked}')
 sys.argv[0] = '/role.py'
 runpy.run_path('/role.py',run_name='__main__')
-print(json.dumps(dict(absent=denied,read_only=True,opens=trace)))
+runtime = dict(abi=sysconfig.get_config_var('SOABI'),numpy=np.__version__,python=platform.python_version())
+print(json.dumps(dict(absent=denied,read_only=True,opens=trace,network_errno=blocked,runtime=runtime)))

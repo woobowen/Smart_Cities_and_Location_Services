@@ -1,13 +1,16 @@
 """Verify a finished run, optionally compare a clean replay, export only named evidence."""
+import argparse
 import csv
+import errno
 import json
+import math
 from pathlib import Path
 import shutil
-import sys
 import hashlib
 import numpy as np
 
 ARMS = ['HA86','HA80','MED86','WEEK7']
+TASK = Path(__file__).resolve().parents[1]
 
 
 def need(ok,reason):
@@ -33,7 +36,7 @@ def array(a):
     return [list(a.shape),a.dtype.str,hashlib.sha256(a.tobytes()).hexdigest()]
 
 
-def verify(run):
+def verify(run,source=TASK):
     events = [json.loads(line) for line in (run/'events.jsonl').read_text().splitlines()]
     order = ['contract','admit']
     for r in ['reference','main']:
@@ -42,13 +45,15 @@ def verify(run):
     need(order==[v['stage'] for v in events] and sorted(v['at'] for v in events)==[v['at'] for v in events],'order')
     trace = dict(zip(order,events,strict=True))
     need(trace['contract']['sha']==sha(run/'freeze.json'),'contract')
-    for name,h in read(run/'freeze.json')['files'].items():
-        parent = Path(__file__).resolve().parent
-        source = parent/name if name.endswith('.py') else parent.parent/'review'/name
-        need(sha(source)==h,name)
+    freeze = read(run/'freeze.json')
+    sources = {p.name:p for p in [source/'review/contract.md',*sorted((source/'advanced').glob('*.py'))]}
+    need(set(freeze['files'])==set(sources),'frozen source coverage')
+    for name,h in freeze['files'].items():
+        need(sha(sources[name])==h,name)
     root = run/'views'
     need(sha(root/'audit.json')==trace['admit']['audit'] and
          sha(root/'daily.npy')==trace['admit']['daily'], 'admission')
+    need(read(root/'bound.json')==trace['admit']['hashes'],'view bounds')
     need(sha(run/'locks.json')==trace['score_unlock']['locks'],'lock')
     required = {'train':{'ids','work','flow'},'predict':{'ids','work','stats','lag'},
                 'score':{'ids','flow','keys','pred'}}
@@ -71,6 +76,10 @@ def verify(run):
             need(not view.is_symlink() and sha(view)==row['parent']==trace['admit']['hashes'][name],'view')
             need(row['read_only'] and len(row['absent'])==7 and
                  [p for p,m in row['opens'] if p=='/job/in.npz' and m=='r'],'mount')
+            if freeze.get('schema')=='R1.5 run/v1':
+                need(row['network_errno'] in (errno.ENETUNREACH,errno.ECONNREFUSED,errno.EHOSTUNREACH)
+                     and row['runtime']['numpy']==freeze['numpy']
+                     and row['runtime']['abi']==freeze['runtime']['abi'],'network/runtime')
             need(set(row['fields'])==required[role]|extra[r][role],'input capability')
             with np.load(view,allow_pickle=False) as z:
                 fields = dict(z)
@@ -96,13 +105,42 @@ def index(run):
             for p in sorted(run.rglob('*')) if p.is_file()}
 
 
-def replay(old,new):
-    stats = verify(new)
-    verify(old)
-    a,b = index(old),index(new)
+def diagnostic_differences(old,new):
+    # Allow only the two observed float32 interpolation artifacts, using exact
+    # values from these two known NumPy series. Business fields remain exact.
+    weather = [doc['weather'] for doc in (old,new)]
+    quantiles = (20.776279258728028,17.228611946105957)
+    direct_alternatives = (20.77627944946289,17.228612899780273)
+    for w in weather:
+        need(all(len(w[k])==4 for k in ('direct','f64','delta')) and
+             w['delta']==[x-y for x,y in zip(w['direct'],w['f64'],strict=True)],
+             'weather delta identity')
+    differences = []
+    for i,exact,alternative in zip((1,2),quantiles,direct_alternatives,strict=True):
+        for field in ('direct','delta'):
+            a,b = (w[field][i] for w in weather)
+            if type(a) is not float or type(b) is not float:
+                raise ValueError('non-float weather diagnostic')
+            if a==b:
+                continue
+            values = {exact,alternative} if field=='direct' else {0.,alternative-exact}
+            need({a,b}==values and all(w['f64'][i]==exact and w['flag_diff']==[0,0,0]
+                                     for w in weather),'unknown weather diagnostic')
+            differences.append(dict(path=f'weather.{field}[{i}]',before=a,after=b,
+                                    absolute=abs(b-a),ulp_f64=abs(b-a)/math.ulp(exact),
+                                    ulp_at='f64 business threshold',business=False))
+            for w in weather:
+                w[field][i] = None
+    need(json.dumps(old,sort_keys=True,allow_nan=False)==json.dumps(new,sort_keys=True,allow_nan=False),
+         'unknown admission audit difference')
+    return differences
+
+
+def compare_payloads(old,new,a,b,across=False):
     need(a.keys()==b.keys(),'coverage')
     stable = []
     containers = {}
+    differences = []
     for name in a:
         if name.endswith('.npz'):
             with np.load(old/name,allow_pickle=False) as x, np.load(new/name,allow_pickle=False) as y:
@@ -110,11 +148,30 @@ def replay(old,new):
                 for key in x.files:
                     need(array(x[key])==array(y[key]),name+' '+key)
                 containers[name] = len(x.files)
-        elif name not in ('locks.json','events.jsonl','freeze.json'):
+        elif name in ('locks.json','events.jsonl','freeze.json'):
+            # Each was verified against its own run. Time, source/environment
+            # identity, and container lock hashes are run-specific.
+            continue
+        elif across and name=='views/audit.json' and a[name]!=b[name]:
+            differences = diagnostic_differences(read(old/name),read(new/name))
+        else:
             need(a[name]==b[name],name)
             stable.append(name)
+    return stable,containers,differences
+
+
+def replay(old,new,historical_source=None,across=False):
+    stats = verify(new)
+    verify(old,historical_source or TASK)
+    env_fields = ('schema','system','python','numpy','bwrap','runtime','files')
+    freezes = [read(p/'freeze.json') for p in (old,new)]
+    environment = {k:[a.get(k) for a in freezes] for k in env_fields
+                   if freezes[0].get(k)!=freezes[1].get(k)}
+    need(across or not environment,'environment or frozen revision changed; use align')
+    stable,containers,differences = compare_payloads(old,new,index(old),index(new),across)
     return dict(source=old.name,replay=new.name,resources=stats,identical=stable,
-                arrays=containers, mismatches=0,events=sha(new/'events.jsonl'))
+                arrays=containers,mismatches=0,events=sha(new/'events.jsonl'),
+                environment=environment,diagnostic_differences=differences)
 
 
 def export(run,out):
@@ -139,10 +196,15 @@ def export(run,out):
 
 
 if __name__=='__main__':
-    mode,first,second = sys.argv[1:]
-    if mode=='export':
-        export(Path(first),Path(second))
-    elif mode=='replay':
-        print(json.dumps(replay(Path(first),Path(second)),indent=2))
+    p = argparse.ArgumentParser()
+    p.add_argument('mode',choices=('export','replay','align'))
+    p.add_argument('first',type=Path)
+    p.add_argument('second',type=Path)
+    p.add_argument('--historical-source',type=Path,help='verified frozen task3 source root for the first run')
+    args = p.parse_args()
+    if args.historical_source is not None and args.mode!='align':
+        p.error('--historical-source is only applicable to align')
+    if args.mode=='export':
+        export(args.first,args.second)
     else:
-        raise ValueError(mode)
+        print(json.dumps(replay(args.first,args.second,args.historical_source,args.mode=='align'),indent=2))

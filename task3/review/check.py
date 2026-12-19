@@ -1,4 +1,5 @@
 """Public verification from the repository or the extracted review, no private inputs."""
+import argparse
 import csv
 from datetime import date, timedelta
 import hashlib
@@ -14,6 +15,8 @@ E = BASE/'evidence'
 F = E/'full'
 ARMS = ['HA86','HA80','MED86','WEEK7']
 EPS = 1e-9
+PIN = BASE/'review/r15_manifest.json'
+FROZEN_R1 = '9a7ff4132e399c3b8879c6b7908ef3bf09d7cfa8'
 
 
 def require(ok,key):
@@ -29,14 +32,73 @@ def read(p):
     return json.loads(p.read_text())
 
 
-def checks():
+def same(got,want,context):
+    require(canonical(got)==canonical(want),context)
+
+
+def canonical(obj):
+    return json.dumps(obj,sort_keys=True,allow_nan=False).encode()
+
+
+def check_examples(got,saved,historical=False):
+    saved.pop('sandbox',None)
+    binding = saved['values only']
+    expected = dict(schema='R1.5 exact/v1',kind='mismatch',key='binding',first=[0]*5,count=768)
+    if historical:
+        # Precisely the recorded second-audit representation, confined to the
+        # exact archived test. No normalization of arbitrary failure text.
+        legacy = 'binding mismatch at (np.int64(0), np.int64(0), np.int64(0), np.int64(0), np.int64(0)), count 768'
+        if got.get('values only',{}).get('reason')==legacy:
+            binding['reason'] = legacy
+    else:
+        binding['error'] = expected
+    same(got,saved,'advanced/test_cases.py')
+
+
+def paths_check(base,paths):
+    for path,digest in paths.items():
+        p = base/path
+        require(p.resolve().is_relative_to(base) and p.is_file() and not p.is_symlink()
+                and sha(p)==digest,path)
+
+
+def verify_version(base,historical,manifest):
+    require(manifest['schema']=='R1.5 public source/v1' and manifest['frozen_r1']==FROZEN_R1,'manifest identity')
+    r1 = manifest['historical']
+    require(len(r1)==36,'R1 source coverage')
+    changed = manifest['candidate']
+    if historical:
+        require({str(p.relative_to(base)) for p in base.rglob('*') if p.is_file()}==set(r1),
+                'use the untouched 36-file historical task3 snapshot')
+        paths_check(base,r1)
+    else:
+        expected = {str(p.relative_to(base)) for name in ('advanced','schedule')
+                    for p in (base/name).glob('*.py')}
+        require(expected<=changed.keys(),'candidate executable coverage')
+        paths_check(base,changed)
+        paths_check(base,{k:d for k,d in r1.items() if k.startswith('evidence/')})
+
+
+def checks(historical,manifest):
     for source,params,receipt in [('advanced/test_cases.py',[],'cases'),
                                   ('advanced/reference.py',['selftest'],'reference_cases'),
                                   ('schedule/check.py',[],'schedule')]:
         got = json.loads(subprocess.check_output([sys.executable,'-B',BASE/source,*params]))
         saved = read(E/(receipt+'.json'))
-        saved.pop('sandbox',None)
-        require(got==saved,source)
+        if receipt=='cases':
+            check_examples(got,saved,historical)
+        elif receipt=='schedule' and not historical:
+            require(hashlib.sha256(canonical(got)).hexdigest()==manifest['candidate_schedule_sha256'],
+                    'candidate static schedule receipt')
+            # The versioned receipt binds the candidate source and line
+            # locations. All other static results must agree with R1.
+            for result in (got,saved):
+                result.pop('code_sha256')
+                for row in result['cases']:
+                    row.pop('location')
+            same(got,saved,source)
+        else:
+            same(got,saved,source)
     schedule = read(E/'schedule.json')
     require(all(row['actual']==row['expected'] and not row['exit_code'] for row in schedule['cases']),'static')
     require({f'S{i:02}' for i in range(1,11)}<={row['group'] for row in schedule['cases']},'Sxx')
@@ -52,7 +114,8 @@ def checks():
             require(count==details['budget']['total'] and (route!='full' or count==total),tier)
     freeze = read(F/'freeze.json')
     for name,digest in freeze['files'].items():
-        require(sha(BASE/('advanced' if name.endswith('.py') else 'review')/name)==digest,name)
+        old_path = ('advanced/' if name.endswith('.py') else 'review/')+name
+        require(manifest['historical'][old_path]==digest,name)
     events = [json.loads(s) for s in (F/'events.jsonl').read_text().splitlines()]
     steps = {r['stage']:i for i,r in enumerate(events)}
     require(len(steps)==len(events) and steps['contract']<steps['admit'] and
@@ -152,8 +215,21 @@ def references():
 
 
 if __name__=='__main__':
-    n = checks()
+    p = argparse.ArgumentParser()
+    p.add_argument('--historical',type=Path,help='path to an untouched fixed R1 task3 snapshot')
+    args = p.parse_args()
+    manifest = read(PIN)
+    historical = args.historical is not None
+    if historical:
+        BASE = args.historical.resolve()
+        E = BASE/'evidence'
+        F = E/'full'
+    verify_version(BASE,historical,manifest)
+    n = checks(historical,manifest)
+    if not historical:
+        ledger = json.loads(subprocess.check_output([sys.executable,'-B',BASE/'schedule/test_ledger.py']))
+        require(ledger['count']>0 and ledger['count']==len(ledger['rows']),'dynamic ledger')
     choice = tables()
     references()
     print(json.dumps(dict(offline=True,static=n,aggregates=4*637,registry=1224,
-                          choice=choice,issues=30,acceptance=38)))
+                          choice=choice,issues=30,acceptance=38,receipt='R1' if historical else 'R1.5')))

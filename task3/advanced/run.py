@@ -6,8 +6,10 @@ import os
 from pathlib import Path
 import platform
 import resource
+import socket
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -19,6 +21,8 @@ CONTRACT = HERE.parent/'review/contract.md'
 LOCK = '998f9e34c1578dff30ca93557b00cbf88b8fbb6c6e487bd554e515d888b2a589'
 ROUTES = ('reference','main')
 ARMS = ('HA86','HA80','MED86','WEEK7')
+SYSTEM_PYTHON = Path('/usr/bin/python3')
+BWRAP = Path('/usr/bin/bwrap')
 
 
 def require(ok, name):
@@ -60,6 +64,22 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def worker_environment():
+    # Use the interpreter inside the read-only /usr mount. A wheel for a
+    # different interpreter ABI may import under the coordinator only.
+    require(SYSTEM_PYTHON.resolve().is_relative_to('/usr') and BWRAP.resolve().is_relative_to('/usr'),
+            'sandbox runtime outside /usr')
+    abi = subprocess.check_output(
+        [SYSTEM_PYTHON,'-ISB','-c','import sysconfig; print(sysconfig.get_config_var("SOABI"))'],
+        text=True).strip()
+    require(abi==sysconfig.get_config_var('SOABI'),f'sandbox Python ABI mismatch: {abi}')
+    numpy_dir = Path(np.__file__).resolve().parent
+    libs = numpy_dir.parent/'numpy.libs'
+    require(numpy_dir.is_dir() and libs.is_dir(),'select a compatible NumPy wheel with numpy.libs')
+    provenance = dict(abi=abi,python_sha256=sha(SYSTEM_PYTHON),bwrap_sha256=sha(BWRAP))
+    return numpy_dir,libs,provenance
+
+
 def launch(stage,role,script,inputs):
     # Empty output directory; private working file overlaid read-only.
     with tempfile.TemporaryDirectory(dir=stage) as t:
@@ -73,19 +93,27 @@ def launch(stage,role,script,inputs):
         with src.open('xb') as stream:
             np.savez_compressed(stream,**inputs)
         src.chmod(0o400)
-        numpy_dir = Path(np.__file__).resolve().parent
-        cmd = ['bwrap','--unshare-all','--die-with-parent','--new-session','--clearenv',
+        numpy_dir,libs,runtime = worker_environment()
+        cmd = [BWRAP,'--unshare-all','--die-with-parent','--new-session','--clearenv',
                '--setenv','OPENBLAS_NUM_THREADS','1','--setenv','LC_ALL','C.UTF-8',
                '--ro-bind','/usr','/usr','--symlink','usr/lib','/lib','--symlink','usr/lib64','/lib64',
                '--ro-bind',str(numpy_dir),'/deps/numpy',
-               '--ro-bind',str(numpy_dir.parent/'numpy.libs'),'/deps/numpy.libs',
+               '--ro-bind',str(libs),'/deps/numpy.libs',
                '--ro-bind',str(HERE/'worker.py'),'/worker.py','--ro-bind',str(script),'/role.py',
                '--bind',str(job),'/job','--ro-bind',str(src),'/job/in.npz','--chdir','/job',
-               '--','/usr/bin/python3','-ISB','/worker.py',role]
-        result = subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,text=True,
-                                env={'PATH':'/usr/bin','R1_FORBIDDEN':'surrogate'},check=True)
+               '--',SYSTEM_PYTHON,'-ISB','/worker.py',role]
+        # A loopback-only listener is reachable outside the namespace. The
+        # worker must fail to reach it from inside, even on an offline host.
+        with socket.socket() as listener:
+            listener.bind(('127.0.0.1',0))
+            listener.listen()
+            port = str(listener.getsockname()[1])
+            result = subprocess.run([*cmd,port],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,text=True,
+                                    env={'PATH':'/usr/bin','R1_FORBIDDEN':'surrogate'},check=True)
         audit = json.loads(result.stdout)
         require(any(p=='/job/in.npz' and m=='r' for p,m in audit['opens']), 'read trace')
+        require(audit['runtime']['abi']==runtime['abi'] and audit['runtime']['numpy']==np.__version__,
+                'loaded sandbox runtime mismatch')
         output = load(job/'out.npz')
         file = job/'report.json'
         report = json.loads(file.read_text()) if file.exists() else None
@@ -99,14 +127,23 @@ def check_view(path,expected):
     require(not path.is_symlink() and sha(path)==expected,'view changed')
 
 
+def bind_score_locks(run,locks):
+    require(set(locks)==set(ROUTES),'both routes must be locked before scoring')
+    for route in ROUTES:
+        check_view(run/(route+'.npz'),locks[route])
+    put(run/'locks.json',locks)
+
+
 def execute(root,run,only_seal=False):
     start = time.monotonic()
     require(sha(CONTRACT)==LOCK and sys.byteorder=='little','contract/platform')
     require(not run.is_relative_to(root) and not run.is_relative_to(HERE.parents[1]),'private output required')
     run.mkdir(mode=0o700)
     version = snapshot()
-    record = dict(run=run.name,start=now(),files=version,system=platform.release(),python=platform.python_version(),
-                  numpy=np.__version__,bwrap=subprocess.check_output(['bwrap','--version'],text=True).strip())
+    _,_,runtime = worker_environment()
+    record = dict(schema='R1.5 run/v1',run=run.name,start=now(),files=version,system=platform.release(),
+                  python=platform.python_version(),numpy=np.__version__,runtime=runtime,
+                  bwrap=subprocess.check_output([BWRAP,'--version'],text=True).strip())
     put(run/'freeze.json',record)
     def event(label,**info):
         require(snapshot()==version,'version changed')
@@ -150,7 +187,7 @@ def execute(root,run,only_seal=False):
         path.chmod(0o400)
         locks[route] = sha(path)
         event(route+'_lock',raw=locks[route],arms={a:digest(arrays['pred'][:,i]) for i,a in enumerate(ARMS)})
-    put(run/'locks.json',locks)
+    bind_score_locks(run,locks)
     event('score_unlock',locks=sha(run/'locks.json'))
     for route in ROUTES:
         path = run/(route+'.npz')

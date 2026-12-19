@@ -7,6 +7,8 @@ from collections import Counter
 from math import ceil, isfinite
 from pathlib import Path
 from statistics import median
+from tempfile import TemporaryDirectory
+from time import time
 
 from plan import (Book, CONTROLS, EXTRA, FLOOR, NUMERIC, Plan, REPEATS, SEEDS,
                   TIERS, old_witness)
@@ -23,8 +25,8 @@ def case(group, inputs, expected, actual):
         raise AssertionError(row)
 
 
-def synthetic(plan, same_x_as_gap=False):
-    return Book(plan, same_x_as_gap=same_x_as_gap, permits={'resourceHeadroom'}.union(*(r['permits'] for r in plan.rows.values())))
+def synthetic(plan, same_x_as_gap=False, *, checkpoint=None):
+    return Book(plan, same_x_as_gap=same_x_as_gap, static_fixture=True, checkpoint=checkpoint, permits={'resourceHeadroom'}.union(*(r['permits'] for r in plan.rows.values())))
 
 
 def complete(book, keys):
@@ -113,10 +115,10 @@ def audit_tables():
     return result
 
 
-def through(count, tier='recommended'):
+def through(count, tier='recommended', *, checkpoint=None):
     """State after precisely count initial A42 fits. No repeat or conditional fit."""
     plan = Plan(tier)
-    book = synthetic(plan)
+    book = synthetic(plan, checkpoint=checkpoint)
     names = {c + '.42' for c in (FLOOR + NUMERIC + CONTROLS)[:count]}
     for key in plan.order:
         if plan.rows[key].get('pool') == 'A' and key not in names:
@@ -193,22 +195,50 @@ def set_sorted(left, right):
 
 
 def recovery():
-    book = through(1)
+    with TemporaryDirectory() as directory:
+        recovery_with_receipt(Path(directory) / 'ledger.json')
+    recovery_scope()
+
+
+def recovery_with_receipt(checkpoint):
+    identity = '1' * 64
+    backup = dict(weights=b'fictional weight', validation=b'fictional validation',
+                  metrics=b'fictional metrics', metadata=b'fictional metadata')
+    missing = {k: v for k, v in backup.items() if k != 'validation'}
+    book = through(1, checkpoint=checkpoint)
     book.permits.remove('G1b')
     case('S06', 'H42 without cold start permission', 'permission', book.check('H.42'))
     book.permits.add('G1b')
-    case('S06', 'H42 first atomically reserved (symbolic)', 'allowed', book.mark('H.42', 'inProgress'))
+    case('S06', 'H42 first atomically reserved (symbolic)', 'allowed', book.mark('H.42', fingerprint=identity, artifacts=backup))
     case('S06', 'second claim H42', 'debited', book.mark('H.42'))
     book.status['H.42'] = 'damaged'
     case('S06', 'wrong version', 'identity', book.recover('H.42', 'stale'))
-    case('S06', 'intact matching backup', 'restored', book.recover('H.42', 'verifiedSameFingerprint'))
+    case('S06', 'intact matching backup', 'restored', book.recover('H.42', backup, fingerprint=identity))
     book.status['H.42'] = 'missingValidation'
+    expires = time() + 3600
+    assert book.set_replay_limits(batches=26, seconds=30, reserve_b_seconds=100,
+                                  memory_bytes=4096, disk_bytes=4096) == 'registered'
+    assert book.update_replay_resources(identity, seconds=30, memory_bytes=4096,
+                                        disk_bytes=4096, expires_at=expires) == 'registered'
     case('S06', 'extra validation without permit', 'permission',
-         book.recover('H.42', 'verifiedSameFingerprint', replay=True))
+         book.recover('H.42', missing, fingerprint=identity, replay=True))
     book.permits.add('replayApproved')
+    assert book.approve_replay('H.42', expires_at=expires, physical_batch=8, seconds=5,
+                               memory_bytes=4096, disk_bytes=4096) == 'approved'
+
+    def execute(job, weights):
+        assert job['batches'] == 26 and weights == backup['weights']
+        return b'fictional validation'
+
+    def validate(job, output):
+        return job['originals'] == 204 and output == backup['validation']
+
     case('S06', 'approved replay separate 26 physical batches', ['restored', 2, True],
-         [book.recover('H.42', 'verifiedSameFingerprint', replay=True), len(book.spent),
-          ['H.42', 'validationReplay26'] in book.records])
+         [book.recover('H.42', missing, fingerprint=identity, replay=True, execute=execute, validate=validate),
+          len(book.spent), ['H.42', 'validationReplay26'] in book.records])
+
+
+def recovery_scope():
     for n in (8, 12):
         cut = through(n)
         case('S06', [n, 'same route lower tier'], 'reduced', cut.downgrade('floor'))
