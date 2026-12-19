@@ -14,6 +14,8 @@ from unittest.mock import patch
 
 from ledger import Indeterminate, Ledger, LedgerError, MANIFEST, POOLS, digest, vector
 import ledger
+from plan import TIERS, TRIGGERS
+from resource_policy import MIB, fixture_facts
 from routes import CurrentPlan
 
 D = lambda label: sha256(label.encode()).hexdigest()
@@ -21,10 +23,10 @@ ART = {k: k.encode() for k in ('weights','validation','metadata','metrics')}
 REPLAY_IN = {k:v for k,v in ART.items() if k!='validation'}
 VALIDATION = {'validation':ART['validation']}
 YES = lambda job, result: True
-COST = {'seconds':1, 'ram_bytes':1}
+COST = {'batches':1,'seconds':4,'disk_bytes':2,'ram_bytes':2}
 GO = {'batches':26,'seconds':20,'disk_bytes':48,'ram_bytes':128}
-LARGE = {'batches':1200000,'seconds':1000,'disk_bytes':800,'ram_bytes':128,
-         'vram_bytes':128,'temp_bytes':128}
+LARGE = {'batches':1200000,'seconds':1000,'disk_bytes':10000,'ram_bytes':128,
+         'vram_bytes':10000*MIB,'temp_bytes':128}
 CASES = {}
 
 def check(condition, detail=None):
@@ -83,28 +85,35 @@ class Rig:
             for name in p.reviewed:
                 base.update(f'{t}.{name}' for t in ('notTriggered','documentedExit'))
             lock=self.b.snapshot()['locks'].get(subject,{})
-            self.b.authorize(subject,base-set(absent),self.clock.value+ttl,D('lease.'+subject),
+            self.b.authorize(subject,base-set(absent),self.clock.value+ttl,D(self.op('lease.'+subject)),
                              lock.get('manifest_sha256'))
 
     def measure(self, amount=None, ttl=1000, proof=None):
         self.clock.tick()
         op=self.op('meter')
-        return self.b.measure(op,proof or D(op),amount or LARGE,self.clock.value+ttl,device=D('device'))
+        return self.measure_at(op,proof or D(op),LARGE if amount is None else amount,self.clock.value+ttl)
+
+    def measure_at(self, op, proof, amount, expires, *, at=None):
+        at=self.clock.value if at is None else at
+        device=D('device')
+        facts=fixture_facts(TIERS[self.b.plan.level],at,expires,device)
+        return self.b.measure(op,proof,amount,expires,measured_at=at,device=device,facts=facts)
 
     def reserve(self,key,cost=None,role=None):
         policy=self.b.plan.access_policy(key)
-        if cost is None:
-            cost=COST if policy.get('computes',policy['requires_calibration']) else {}
         return self.b.reserve(self.op('reserve'),key,cost,role=role or policy['actor'])
 
     def do(self,key,cost=None,artifacts=None):
         policy=self.b.plan.access_policy(key)
         role=policy['actor']
-        data=artifacts or (ART if policy['requires_calibration'] else {'evidence':key.encode()})
+        data=artifacts or (ART if policy['requires_calibration'] else {'evidence':b'ok'})
         run=res(self.reserve(key,cost), 'reserved')['job']
-        res(self.b.start(self.op('start'),run,role=role),'dispatch_once')
-        self.calls+=1
-        res(self.b.finish(self.op('finish'),run,data,YES,role=role),'committed')
+        def execute(receipt):
+            self.calls+=1
+            return data
+        started,outputs=self.b.dispatch(self.op('start'),run,execute,role=role)
+        res(started,'dispatch_once')
+        res(self.b.finish(self.op('finish'),run,outputs,YES,role=role),'committed')
         return run
 
     def fill(self,*keys,allow_skips=()):
@@ -157,8 +166,16 @@ class Rig:
         manifest={n:D('approved.'+n) for n in MANIFEST} | self.b.manifest_fields(branch)
         return self.b.freeze(self.op('freeze'),branch,manifest)
 
+    def skip(self,cfg):
+        branch='B' if cfg in ('mix','wrong') else 'A'
+        positive='eligiblePair' if cfg=='mix' else TRIGGERS[cfg]+'.'+cfg
+        self.authorize(branch,absent={positive})
+        return self.b.decide(self.op(cfg),cfg,'skip',D('not supported: '+cfg))
+
     def restore(self,key,data=ART):
-        return self.b.restore(self.op('restore'),key,self.b.snapshot()['results'][key]['id'],data)
+        state=self.b.snapshot()
+        return self.b.restore(self.op('restore'),key,state['results'][key]['id'],data,
+                              incident=state['incidents'].get(key,{}).get('id'))
 
     def close(self,raw=None):
         self.b.close()
@@ -185,7 +202,9 @@ def balance(b,key):
 
 def cents(root,out):
     for i,(sec,space,expected) in enumerate(((30,96,'current_seconds'),(60,64,'current_disk_bytes'),(40,96,'committed')),1):
-        r=Rig(root/f'capacity{i}',total=GO|{'batches':52,'seconds':60,'disk_bytes':96})
+        # Separate completed preparation from the measured remaining allowance
+        # reserved for the two replays. The project caps include preparation.
+        r=Rig(root/f'capacity{i}')
         r.fill('O.42')
         r.measure({'seconds':sec,'disk_bytes':space,'batches':52,'ram_bytes':128})
         for k in ('H.42','O.42'):
@@ -222,7 +241,7 @@ def cents(root,out):
     old_sample=next(reversed(r.b.snapshot()['samples']))
     r.measure(GO)
     r.clock.tick()
-    old=r.b.measure(r.op('meter'),old_sample,LARGE,r.clock.value+100)['result']
+    old=r.measure_at(r.op('meter'),old_sample,LARGE,r.clock.value+100)['result']
     case('C06',['old_measurement','running',26],
          [old,r.b.snapshot()['jobs'][claim]['state'],r.b.snapshot()['jobs'][claim]['cost']['batches']],r)
     r.b.close()
@@ -231,9 +250,9 @@ def cents(root,out):
     # Restored process loads no active resource or authority state.
     case('C06',['resources','running'],[r.b.precheck('bTreeCal',role='calibrator'),r.b.snapshot()['jobs'][claim]['state']],r)
     r.close()
-    r=Rig(root/'settlement')
+    r=Rig(root/'settlement',total=LARGE | {'ram_bytes':2})
     r.fill('bSource')
-    claim=res(r.reserve('aCache',COST | {'disk_bytes':5,'ram_bytes':128}),'reserved')['job']
+    claim=res(r.reserve('aCache'),'reserved')['job']
     role=r.b.plan.access_policy('aCache')['actor']
     res(r.b.start(r.op('start'),claim,role=role),'dispatch_once')
     pending=r.b.fail(r.op('fail'),claim,D('ticket'))['result']
@@ -241,7 +260,7 @@ def cents(root,out):
     active=r.reserve('bTreeCal')['result']
     failed=r.b.fail(r.op('finish_failure'),claim,D('confirmed_terminal'),terminal=True)['result']
     released=r.reserve('bTreeCal')['result']
-    case('C07',['unresolved','running','total_ram_bytes','failed',5,'reserved'],
+    case('C07',['unresolved','running','total_ram_bytes','failed',2,'reserved'],
          [pending,still,active,failed,r.b.snapshot()['jobs'][claim]['cost']['disk_bytes'],released],r)
     r.close()
     r=Rig(root/'validation')
@@ -249,20 +268,22 @@ def cents(root,out):
         raises(lambda:r.b.measure(r.op('bad'),D('bad'),resource,150),'invalid_cost')
     r.clock.tick()
     raises(lambda:r.b.measure(r.op('expired'),D('bad'),COST,r.clock.value),'invalid_resource_proof')
-    r.measure({'seconds':0})
+    r.measure(COST | {'seconds':0})
     zero=r.reserve('aCache',COST)['result']
     case('C08','current_seconds',zero,r)
     r.close()
-    r=Rig(root/'B',total=LARGE|{'seconds':60},reserve=40)
-    case('C09','total_seconds',r.reserve('aCache',COST|{'seconds':21})['result'],r)
+    r=Rig(root/'B-short',total=LARGE|{'seconds':43},reserve=40)
+    case('C09','total_seconds',r.reserve('aCache')['result'],r)
+    r.close()
+    r=Rig(root/'B-exact',total=LARGE|{'seconds':44},reserve=40)
     r.fill('bSource')
-    r.do('bTreeCal',COST|{'seconds':10})
-    case('C09','reserved',r.reserve('aCache',COST|{'seconds':20})['result'],r)
+    r.do('bTreeCal')
+    case('C09','reserved',r.reserve('aCache')['result'],r)
     t=r.b.snapshot()['limits']
-    case('C09',[60,40],[t['total']['seconds'],t['reserve_b_seconds']],r)
+    case('C09',[44,40],[t['total']['seconds'],t['reserve_b_seconds']],r)
     r.close()
     r=Rig(root/'pool-limit',pool_caps={'A':LARGE|{'seconds':1}})
-    case('C09','pool_seconds',r.reserve('aCache',COST|{'seconds':2})['result'],r)
+    case('C09','pool_seconds',r.reserve('aCache')['result'],r)
     r.close()
 
 def controls(root,out):
@@ -358,7 +379,7 @@ def locks(root,out):
     r.measure()
     a=res(r.freeze('A'),'frozen')['manifest']
     first=r.b.precheck('aHeldText',role='custodian')
-    res(r.b.decide(r.op('mix'),'mix','skip',D('no pair')),'decided')
+    res(r.skip('mix'),'decided')
     second=r.b.precheck('aHeldText',role='custodian')
     r.authorize('B')
     b=r.b.precheck('featureChoice')
@@ -376,13 +397,12 @@ def locks(root,out):
     r.close(out/'freeze-branch.json' if out else None)
     r=Rig(root/'BthenA',tier='extended')
     r.fill('bSpatial','bGnn','all33')
-    res(r.b.decide(r.op('mix'),'mix','skip',D('no pair')),'decided')
-    r.authorize('B')
-    res(r.b.decide(r.op('wrong'),'wrong','skip',D('not supported')),'decided')
+    res(r.skip('mix'),'decided')
+    res(r.skip('wrong'),'decided')
     r.authorize('B')
     r.fill('bTune','bExtra','bGap')
     m=res(r.freeze('B'),'frozen')['manifest']
-    res(r.b.decide(r.op('Hpast'),'Hpast','skip',D('not supported')),'decided')
+    res(r.skip('Hpast'),'decided')
     untouched=r.b.snapshot()['locks']['B']['manifest_sha256']
     r.b.revoke('shared')
     case('C19',[m,'permission'],[untouched,r.b.precheck('aLock',role='coordinator')],r)
@@ -409,7 +429,7 @@ def persistence(root,out):
             raise OSError('directory sychronization injection')
     r.b._fault=late
     kw=dict(role=role)
-    end_call=lambda:r.b.finish(end,job,{'evidence':b'exit'},YES,**kw)
+    end_call=lambda:r.b.finish(end,job,{'evidence':b'ok'},YES,**kw)
     raises(end_call,end,Indeterminate)
     raises(r.b.valid,end,Indeterminate)
     r.b.close()
@@ -541,7 +561,7 @@ def recovery(root,out):
     res(r.b.start(started,j,role=role),'dispatch_once')
     res(r.b.start(started,j,role=role),'already_dispatched')
     done=r.op('end')
-    finish=lambda:r.b.finish(done,j,{'evidence':b'out'},YES,role=role)
+    finish=lambda:r.b.finish(done,j,{'evidence':b'ok'},YES,role=role)
     case('C31',['committed','committed',1],[finish()['result'],finish()['result'],r.b.snapshot()['jobs'][j]['starts']],r)
     j=res(r.reserve('aBase'),'reserved')['job']
     role=r.b.plan.access_policy('aBase')['actor']
@@ -572,7 +592,7 @@ def recovery(root,out):
     r.close()
     r=Rig(root/'alias',route='time',tier='floor')
     r.fill('bTime')
-    res(r.b.decide(r.op('mix'),'mix','skip',D('no pair')),'decided')
+    res(r.skip('mix'),'decided')
     r.authorize('B')
     r.fill('bTune','bGap')
     res(r.freeze('B'),'frozen')
@@ -617,7 +637,7 @@ def extra(root):
     r.b=Ledger.open(r.root,'lab',now=r.clock)
     r.authorize()
     m=last['intent']
-    result=r.b.measure(last['op'],m['sample'],m['amount'],m['expires'],measured_at=m['at'],device=m['device'])
+    result=r.measure_at(last['op'],m['sample'],m['amount'],m['expires'],at=m['at'])
     case('N151-002',['measured','resources'],[result['result'],r.b.precheck('aCache')],r)
     r.close()
     r=Rig(root/'delay')
@@ -627,8 +647,8 @@ def extra(root):
     r.clock.tick()
     res(r.replay('H.42'),'committed')
     # The measurement was sampled before the first replay finished, but arrived after.
-    res(r.b.measure(r.op('delayed'),D('delayed'),GO|{'seconds':30,'batches':52,'disk_bytes':96},
-                    r.clock.value+60, measured_at=prior_time+1,device=D('device')),'measured')
+    res(r.measure_at(r.op('delayed'),D('delayed'),GO|{'seconds':30,'batches':52,'disk_bytes':96},
+                     r.clock.value+150,at=prior_time+1),'measured')
     r.incident('O.42')
     case('N151-003','current_seconds',r.replay('O.42')['result'],r)
     r.close()

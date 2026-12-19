@@ -23,11 +23,12 @@ ROLES = {
     "aStation": "encoder", "aEvent": "encoder", "bSubmit": "forecaster",
 }
 PROCESSING_POOLS = {
-    "aCache": "A", "aBase": "A", "aStation": "A", "aEvent": "A", "aCal": "A",
+    "aCost": "A", "aCache": "A", "aBase": "A", "aStation": "A", "aEvent": "A", "aCal": "A",
     "gHVerify": "A", "gSEVerify": "A", "gDev": "A", "aHeldText": "A",
     "aScore": "A", "gMatch": "A", "gReplay": "A", "gLive": "A",
     "bBase": "tree", "bTime": "tree", "bGap": "tree", "bTreeCal": "tree",
-    "bGraphCal": "graph", "bConfirm": "tree", "bSubmit": "tree", "bTruth": "tree",
+    "bGraphCal": "graph", "bSpatial": "graph", "bGnn": "graph", "bExtra": "graph",
+    "bTune": "tree", "bTemplate": "tree", "reports": "shared", "bConfirm": "tree", "bSubmit": "tree", "bTruth": "tree",
 }
 ONCE = frozenset(("H.42", "aLock", "aHeldText", "aScore", "bLock", "bConfirm"))
 
@@ -45,7 +46,7 @@ def subject(key, row):
 class CurrentPlan(Plan):
     """One full parent, with a B projection stored under the same identity."""
 
-    def __init__(self, tier, outcomes=None, b_route="full"):
+    def __init__(self, tier, outcomes=None, b_route="full", *, dynamic=False):
         if tier not in TIERS or b_route not in B_ROUTES:
             raise ValueError("unknown current tier or B projection; historic numeric excluded")
         if outcomes is not None and type(outcomes) is not dict:
@@ -56,8 +57,18 @@ class CurrentPlan(Plan):
         self.outcomes = {} if outcomes is None else dict(outcomes)
         if self.outcomes.keys() - (A_DECISIONS | B_DECISIONS):
             raise ValueError("unknown current branch decision")
-        a_outcomes = {key: value for key, value in self.outcomes.items() if key in A_DECISIONS}
-        b_outcomes = {key: value for key, value in self.outcomes.items() if key in B_DECISIONS}
+        # Static projections show the maximum candidate set. An executing
+        # ledger leaves conditional candidates absent pending a decision.
+        pending = set()
+        if b_route != "development":
+            pending.add("mix")
+        if tier == "extended":
+            pending.update(A_DECISIONS)
+            if b_route == "full":
+                pending.add("wrong")
+        effective = ({k: "skip" for k in pending} | self.outcomes if dynamic else self.outcomes)
+        a_outcomes = {key: value for key, value in effective.items() if key in A_DECISIONS}
+        b_outcomes = {key: value for key, value in effective.items() if key in B_DECISIONS}
         full = Plan(tier, "full", a_outcomes | (b_outcomes if b_route == "full" else {}))
         basic = full if b_route == "full" else Plan(tier, b_route, b_outcomes)
         self.rows = {key: row for key, row in full.rows.items() if subject(key, row) == "A"}
@@ -158,6 +169,7 @@ def validate_graph(document):
 OUTPUTS = {
     "basic_intake": (("bSource",), ("H25",), "2019 历史输入核查", "原题已做完"),
     "basic_development": (("bTime", "bGap"), ("H25",), "可行的时间开发和缺件记录", "图增量、封存确认"),
+    "basic_tuning": (("bTune",), ("H25",), "调参开发结果及实际组合决定与证据", "封存确认"),
     "basic_spatial": (("bSpatial", "bGnn"), ("H25", "R"), "路网与空间配对分析", "无路网的图结论"),
     "basic_confirm": (("bConfirm",), ("H25",), "已冻结的 19–25 日确认结果", "29 日真值或模板认证"),
     "basic_prediction": (("bSubmit",), ("H25", "P28"), "冻结 29 日预测", "模板已认证、29 日已计分"),

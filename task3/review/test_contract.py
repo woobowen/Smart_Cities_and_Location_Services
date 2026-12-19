@@ -29,13 +29,13 @@ def main():
         root = Path(tmp)/'task3'
         shutil.copytree(check.BASE, root)
         contract = root/'review/contract.md'
-        manifest = root/'review/r151_manifest.json'
+        manifest = root/'review/r152_manifest.json'
         original = contract.read_bytes()
         original_manifest = manifest.read_bytes()
         old = root/'evidence/full/freeze.json'
         old_bytes = old.read_bytes()
         code, out, _ = run(root)
-        assert code == 0 and json.loads(out)['receipt'] == 'R1.5.1'
+        assert code == 0 and json.loads(out)['receipt'] == 'R1.5.2'
         mutations = {'append': original+b'\nfixture\n',
                      'equal_length': bytes([original[0] ^ 1])+original[1:],
                      'line_endings': original.replace(b'\n', b'\r\n')}

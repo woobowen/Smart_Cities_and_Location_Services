@@ -19,7 +19,7 @@ E = BASE/'evidence'
 F = E/'full'
 ARMS = ['HA86','HA80','MED86','WEEK7']
 EPS = 1e-9
-PIN = BASE/'review/r151_manifest.json'
+PIN = BASE/'review/r152_manifest.json'
 LEGACY_PIN = BASE/'review/r15_manifest.json'
 R15_MANIFEST_SHA = '92d068dcd4e8288e6b4c5efdf233689cccfa58aa8f7aceb8ba85a4b9f3f5ce87'
 R15_FILE_MAP_SHA = 'ba5f4a32b748711fcaef1f7facdea8190a2d24335fa961105fdc4a00362c40fc'
@@ -88,7 +88,7 @@ def verify_version(base,historical,manifest):
     # This independent fixed digest is not taken from the mutable candidate
     # manifest. Check the file read by this invocation before running code.
     paths_check(base, {'review/contract.md':R1_CONTRACT_SHA})
-    require(manifest['schema']=='R1.5.1 public source/v1' and manifest['frozen_r15']==FROZEN_R15,
+    require(manifest['schema']=='R1.5.2 public source/v1' and manifest['frozen_r15']==FROZEN_R15,
             'manifest identity')
     old=anchored_manifest()
     r1=old['historical']
@@ -250,11 +250,11 @@ if __name__=='__main__':
     args = p.parse_args()
     require(PIN.resolve()==PIN and PIN.is_file() and not PIN.is_symlink(),'current manifest path')
     manifest = read(PIN)
-    require(type(manifest) is dict and manifest.get('schema')=='R1.5.1 public source/v1'
+    require(type(manifest) is dict and manifest.get('schema')=='R1.5.2 public source/v1'
             and manifest.get('frozen_r15')==FROZEN_R15,'manifest identity')
     legacy = anchored_manifest()
     historical = args.historical is not None
-    version = 'R1.5.1'
+    version = 'R1.5.2'
     if args.historical_r15:
         BASE = Path(abspath(args.historical_r15))
         require(BASE.is_dir() and BASE.resolve()==BASE,'historical R1.5 path')
@@ -273,7 +273,7 @@ if __name__=='__main__':
         verify_version(BASE,False,manifest)
     E = BASE/'evidence'
     F = E/'full'
-    n = checks(historical,manifest if version=='R1.5.1' else legacy,legacy)
+    n = checks(historical,manifest if version=='R1.5.2' else legacy,legacy)
     if not historical:
         ledger = json.loads(subprocess.check_output([sys.executable,'-B',BASE/'schedule/test_ledger.py']))
         require(ledger['count']==55 and ledger['count']==len(ledger['rows'])

@@ -14,6 +14,8 @@ import sys
 from tempfile import TemporaryDirectory
 
 from ledger import Ledger, LedgerError
+from plan import TRIGGERS
+from resource_policy import fixture_facts
 from routes import CurrentPlan, OUTPUTS, QUALIFIERS, output_projection, validate_graph
 
 
@@ -38,7 +40,7 @@ class Fixture:
         self.memo = {}
         self.calls = []
         self.plan = CurrentPlan(tier, b_route=b_route)
-        cap = {"seconds": 1000, "ram_bytes": 1000, "batches": 1000, "disk_bytes": 1000}
+        cap = {"seconds": 2000, "ram_bytes": 1000, "batches": 1500000, "disk_bytes": 100000, "temp_bytes": 1000}
         self.limits = {"total": cap, "pools": {key: cap for key in ("A", "tree", "graph", "shared")},
                        "fits": CurrentPlan(tier).budget()["pools"], "reserve_b_seconds": 1}
         self.ledger = Ledger.create(root, name, tier=tier, b_route=b_route, limits=self.limits, now=lambda: self.clock, **kwargs)
@@ -62,20 +64,25 @@ class Fixture:
 
     def measure(self):
         self.clock += 1
+        device = fp("explicit synthetic CPU")
+        expires = 9_000_000_000
+        facts = fixture_facts(self.ledger.snapshot()["tier"], self.clock, expires, device)
         receipt = self.ledger.measure(self.next("sample"), fp(self.next("sample-proof")),
-                                      self.limits["total"], 9_000_000_000)
+                                      self.limits["total"], expires, device=device, facts=facts)
         assert receipt["result"] == "measured", receipt
         return receipt
 
     def authorize(self, branch, omit=()):
         active = self.alive()
         permissions = set()
-        for key in self.plan.rows:
-            policy = self.plan.access_policy(key)
+        policies = CurrentPlan(active.snapshot()["tier"], b_route=self.plan.b_route)
+        for key in list(policies.rows) + list(self.plan.rows):
+            policy = (self.plan if key in self.plan.rows else policies).access_policy(key)
             if policy["branch"] == branch:
                 permissions.update(policy["permissions"])
         permissions.update(("scopeChange", "noPair", "eligiblePair", "documentedExit.mix"))
         for cfg in self.plan.reviewed - {"mix"}:
+            permissions.update(policies.access_policy("decision." + cfg)["permissions"])
             permissions.update(("notTriggered." + cfg, "documentedExit." + cfg))
         frozen = active.snapshot()["locks"].get(branch, {}).get("manifest_sha256")
         return active.authorize(branch, permissions - set(omit), 9_000_000_000,
@@ -91,8 +98,6 @@ class Fixture:
 
     def reserve(self, key, role=None, cost=None):
         proper = self.plan.access_policy(key)
-        if cost is None:
-            cost = {"seconds": 1, "ram_bytes": 1} if proper["computes"] else {}
         return self.ledger.reserve(self.next("reserve"), key, cost, role=(role or proper["actor"]))
 
     def run(self, key, error=None):
@@ -108,16 +113,28 @@ class Fixture:
             raise AssertionError((key, rec))
         job = rec["job"]
         role = self.plan.access_policy(key)["actor"]
-        result = self.ledger.start(self.next("start"), job, role=role)
+        def execute(_):
+            self.calls.append(key)
+        if key == "gLive":
+            state = self.ledger.snapshot()
+            manifest = state["locks"]["A"]["manifest_sha256"]
+            def query(receipt, read):
+                execute(receipt)
+                return read("H.42", state["results"]["H.42"]["id"])
+            result, answer = self.ledger.dispatch_g3(self.next("start"), job, query, role=role,
+                                                      manifest=manifest)
+            assert answer["result"] == "same_run", answer
+        else:
+            result, _ = self.ledger.dispatch(self.next("start"), job, execute, role=role)
         assert result["result"] == "dispatch_once", result
-        self.calls.append(key)
         self.memo[key] = job
         if error:
             assert self.ledger.fail(self.next("fail"), job, fp(error), terminal=True)["result"] == "failed"
             return "failed"
         actual = FIT_BYTES.copy() if self.plan.rows[key].get("pool") else EVIDENCE_BYTES.copy()
-        expected = {name: sha256(body).hexdigest() for name, body in
-                    (FIT_BYTES if "pool" in self.plan.rows[key] else EVIDENCE_BYTES).items()}
+        if key == "aCache":
+            actual = {"evidence": b"ok"}
+        expected = {name: sha256(body).hexdigest() for name, body in actual.items()}
         def verify(record, hashes):
             return record["key"] == key and record["role"] == role and hashes == expected
         result = self.ledger.finish(self.next("finish"), job, actual, verify, role=role)
@@ -136,6 +153,10 @@ class Fixture:
         return "frozen"
 
     def decide(self, cfg, status):
+        branch = "B" if cfg in ("mix", "wrong") else "A"
+        trigger = "eligiblePair" if cfg == "mix" else TRIGGERS[cfg] + "." + cfg
+        untriggered = "noPair" if cfg == "mix" else "notTriggered." + cfg
+        self.authorize(branch, {trigger if status == "skip" else untriggered})
         result = self.ledger.decide(self.next("decision"), cfg, status, fp("decision " + cfg + " " + status))
         assert result["result"] == "decided", result
         self.plan = self.ledger.plan
@@ -143,15 +164,17 @@ class Fixture:
         return result["result"]
 
     def prep(self, targets, omit=()):
+        state = self.ledger.snapshot()
+        full_candidates = CurrentPlan(state["tier"], outcomes=state["outcomes"], b_route=self.plan.b_route)
         required = set(targets)
         for key in targets:
-            required.update(self.plan.ancestors(key))
-        for key in tuple(self.plan.order):
-            if key == "featureChoice" or self.plan.rows.get(key, {}).get("cfg") == "mix":
-                if key in required and "mix" not in self.ledger.snapshot()["decisions"]:
-                    self.decide("mix", "run")
+            required.update(full_candidates.ancestors(key))
+        for key in full_candidates.order:
+            row = full_candidates.rows[key]
             if key not in required or key in omit or key in self.ledger.valid():
                 continue
+            if (key == "featureChoice" or row.get("cfg") == "mix") and "mix" not in self.ledger.snapshot()["decisions"]:
+                self.decide("mix", "run")
             if not set(self.plan.graph[key]) <= self.ledger.valid():
                 continue
             self.run(key)
@@ -444,7 +467,26 @@ def all_tiers(root):
     for tier in EXPECTED_FITS:
         f = Fixture(root, "reachable-" + tier, tier=tier)
         try:
-            f.all_authorized()
+            if tier == "extended":
+                f.all_authorized()
+                f.authorize("A", {"encoder"})
+                f.prep({"aCache", "aBase", "gReg"})
+                assert f.reserve("H.42")["result"] == "prerequisite"
+                first = f.ledger.snapshot()
+                first_artifacts = {k: first["results"][k]["id"] for k in ("aCache", "aBase", "gReg")}
+                f.reopen()
+                assert f.precheck("H.42") == "permission"
+                f.all_authorized()
+                milestones = {}
+                for gate, count in (("core9", 9), ("first12", 12), ("first17", 17), ("all33", 33)):
+                    f.prep({gate})
+                    milestones[gate] = f.fits()
+                    assert milestones[gate] == count
+                unchanged = {k: f.ledger.snapshot()["results"][k]["id"]
+                             for k in first_artifacts}
+                assert unchanged == first_artifacts
+            else:
+                f.all_authorized()
             f.prep({"reports"})
             actual = f.report(QUALIFIERS)
             assert "reports" in f.ledger.valid()
@@ -456,6 +498,17 @@ def all_tiers(root):
             witnesses[tier] = {"fits": f.fits(), "start_receipts":len(f.calls),
                                "via_report": actual["full_evidence"]["status"],
                                "without_Y": partial["full_evidence"]["status"]}
+            if tier == "extended":
+                assert f.calls.count("H.42") == f.calls.count("aScore") == 1
+                end = f.ledger.snapshot()
+                gdev = end["jobs"][end["results"]["gDev"]["id"]]
+                completed_gdev = end["receipts"][gdev["settlement"]]["index"]
+                frozen_a = end["receipts"][end["results"]["aLock"]["id"]]["index"]
+                assert completed_gdev < frozen_a
+                witnesses[tier].update(same_book_resumed=True, authorized_milestones=milestones,
+                                       cold_H42=f.calls.count("H.42"), A7=f.calls.count("aScore"),
+                                       gDev_before_aLock=True,
+                                       retained_preparation=sorted(first_artifacts))
         finally:
             f.close()
     return {"C48": witnesses}
