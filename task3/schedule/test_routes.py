@@ -17,6 +17,7 @@ from ledger import Ledger, LedgerError
 from plan import TRIGGERS
 from resource_policy import fixture_facts
 from routes import CurrentPlan, OUTPUTS, QUALIFIERS, output_projection, validate_graph
+from test_workload import work_receipt
 
 
 def fp(text):
@@ -72,7 +73,7 @@ class Fixture:
         assert receipt["result"] == "measured", receipt
         return receipt
 
-    def authorize(self, branch, omit=()):
+    def authorize(self, branch, omit=(), *, science=(), expires=None, science_expires=None):
         active = self.alive()
         permissions = set()
         policies = CurrentPlan(active.snapshot()["tier"], b_route=self.plan.b_route)
@@ -80,13 +81,17 @@ class Fixture:
             policy = (self.plan if key in self.plan.rows else policies).access_policy(key)
             if policy["branch"] == branch:
                 permissions.update(policy["permissions"])
-        permissions.update(("scopeChange", "noPair", "eligiblePair", "documentedExit.mix"))
+        permission_facts = {"eligiblePair", "noPair"}
+        permission_facts.update(TRIGGERS[cfg] + "." + cfg for cfg in TRIGGERS)
+        permission_facts.update("notTriggered." + cfg for cfg in TRIGGERS)
+        permissions.update(("scopeChange", "documentedExit.mix"))
         for cfg in self.plan.reviewed - {"mix"}:
             permissions.update(policies.access_policy("decision." + cfg)["permissions"])
             permissions.update(("notTriggered." + cfg, "documentedExit." + cfg))
         frozen = active.snapshot()["locks"].get(branch, {}).get("manifest_sha256")
-        return active.authorize(branch, permissions - set(omit), 9_000_000_000,
-                                fp(self.next("issuer")), manifest=frozen)
+        return active.authorize(branch, ((permissions - permission_facts) | set(science)) - set(omit),
+                                expires or 9_000_000_000, fp(self.next("issuer")), manifest=frozen,
+                                science_expires=science_expires)
 
     def all_authorized(self):
         for branch in ("A", "B", "shared"):
@@ -137,7 +142,8 @@ class Fixture:
         expected = {name: sha256(body).hexdigest() for name, body in actual.items()}
         def verify(record, hashes):
             return record["key"] == key and record["role"] == role and hashes == expected
-        result = self.ledger.finish(self.next("finish"), job, actual, verify, role=role)
+        work = work_receipt(job, self.ledger.snapshot()["jobs"][job])
+        result = self.ledger.finish(self.next("finish"), job, actual, verify, role=role, work=work)
         assert result["result"] == "committed", result
         return "committed"
 
@@ -156,7 +162,7 @@ class Fixture:
         branch = "B" if cfg in ("mix", "wrong") else "A"
         trigger = "eligiblePair" if cfg == "mix" else TRIGGERS[cfg] + "." + cfg
         untriggered = "noPair" if cfg == "mix" else "notTriggered." + cfg
-        self.authorize(branch, {trigger if status == "skip" else untriggered})
+        self.authorize(branch, science={untriggered if status == "skip" else trigger})
         result = self.ledger.decide(self.next("decision"), cfg, status, fp("decision " + cfg + " " + status))
         assert result["result"] == "decided", result
         self.plan = self.ledger.plan

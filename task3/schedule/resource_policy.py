@@ -1,11 +1,14 @@
 """Resource admission and immutable tariffs for the offline synthetic ledger."""
 from dataclasses import asdict, dataclass
+from hashlib import sha256
+import json
+import re
 
 DIMENSIONS = ('batches', 'seconds', 'disk_bytes', 'ram_bytes', 'vram_bytes', 'temp_bytes')
 GIB = 1024 ** 3
 MIB = 1024 ** 2
 LIMIT = 2 ** 63 - 1
-POLICY = 'r152-synthetic-cost-v1'
+POLICY = 'r153-synthetic-cost-v1'
 TIER_LIMITS = {
     'floor': {'seconds': 16 * 3600, 'disk_bytes': 6 * GIB},
     'recommended': {'seconds': 48 * 3600, 'disk_bytes': 10 * GIB},
@@ -50,6 +53,15 @@ def vector(**amounts):
     return {name: amounts.get(name, 0) for name in DIMENSIONS}
 
 
+def fingerprint(value):
+    raw = json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True,
+                     separators=(',', ':')).encode()
+    return sha256(raw).hexdigest()
+
+
+def fingerprint_ok(value):
+    return type(value) is str and re.fullmatch('[0-9a-f]{64}', value) is not None
+
 @dataclass(frozen=True)
 class Device:
     id: str
@@ -63,6 +75,18 @@ class Device:
     calibrated: bool = True
     exclusive: bool = True
     cpu_feasible: bool = False
+
+
+@dataclass(frozen=True)
+class GraphInput:
+    """Trusted authorization for a specific protected derived graph."""
+    source: str
+    station_order: str
+    artifact: str
+    run: str
+    science: str
+    expires: int
+    purposes: tuple
 
 
 @dataclass(frozen=True)
@@ -104,6 +128,9 @@ class Facts:
     b_road: bool = True
     parallel_proof: bool = False
     both_jobs_independent: bool = False
+    derived_graph: GraphInput | None = None
+    road_source: str | None = None
+    road_station_order: str | None = None
 
 
 def _validate(f):
@@ -132,6 +159,17 @@ def _validate(f):
                                                   d.calibrated, d.exclusive, d.cpu_feasible)),
                 'invalid_device_fact')
     require(len({d.id for d in f.devices}) == len(f.devices), 'duplicate_device')
+    require((f.road_source is None and f.road_station_order is None) or
+            (fingerprint_ok(f.road_source) and fingerprint_ok(f.road_station_order)),
+            'invalid_road_provenance')
+    graph = f.derived_graph
+    if graph is not None:
+        require(type(graph) is GraphInput and all(fingerprint_ok(getattr(graph, k)) for k in
+                ('source', 'station_order', 'artifact', 'run', 'science'))
+                and natural(graph.expires) and type(graph.purposes) is tuple and graph.purposes
+                and all(type(p) is str for p in graph.purposes)
+                and len(set(graph.purposes)) == len(graph.purposes)
+                and set(graph.purposes) <= {'B-tree','B-graph'}, 'invalid_graph_proof')
 
 
 def admission(f, *, now=None):
@@ -169,10 +207,12 @@ def admission(f, *, now=None):
     models = {'TEXT': {'present': f.encoder_present, 'qualified': f.encoder_present and f.encoder_qualified},
               'G3': {'present': f.generator_present, 'qualified': f.generator_present and f.generator_qualified}}
     text = models['TEXT']['qualified'] and f.cache_admitted and f.event_source_admitted and f.station_source_admitted
+    graph_proven = (f.derived_graph is not None and f.derived_graph.expires > now
+                    and 'B-graph' in f.derived_graph.purposes)
     static = {
         'A': f.cache_admitted and f.a_estimate_s is not None,
         'B-tree': f.b_h25 and f.b_tree_estimate_s is not None,
-        'B-graph': f.b_h25 and f.b_road and f.b_graph_estimate_s is not None,
+        'B-graph': f.b_h25 and (f.b_road or graph_proven) and f.b_graph_estimate_s is not None,
         'TEXT': text,
         'G3': text and models['G3']['qualified'],
         'delivery': True,
@@ -200,6 +240,7 @@ def admission(f, *, now=None):
         'event_source': f.event_source_admitted,
         'B_estimate_unknown': {'tree': f.b_tree_estimate_s is None, 'graph': f.b_graph_estimate_s is None},
         'project_seconds': total, 'wrapup_seconds': overhead, 'total_project_s_required': needed,
+        'A_plan_seconds': ceildiv((f.a_estimate_s or 0) * 5, 4),
         'disk_bytes': storage, 'project_disk_bytes': project_storage,
         'current_storage_free_bytes': f.disk_free_b, 'ram_bytes': min(f.max_ram_mib, 6144) * MIB,
         'network_inference': False, 'live_dispatch': False,
@@ -220,6 +261,8 @@ def measurement(tier, facts, *, now, expires, device):
     authority['facts'] = asdict(facts)
     # Strict JSON round trip for tuple-valued IDs/roles preserved in event bodies.
     authority['facts']['devices'] = [{**asdict(d), 'purposes': list(d.purposes)} for d in facts.devices]
+    if facts.derived_graph is not None:
+        authority['facts']['derived_graph']['purposes'] = list(facts.derived_graph.purposes)
     return authority
 
 
@@ -298,8 +341,37 @@ def purpose_for(key, row, access):
     raise CostError('unpriced_work')
 
 
-def execution_blocker(key, row, access, authority, cost, *, now, expires, start):
+def needs_road(key, row, access):
+    return (purpose_for(key, row, access) == 'B-graph' or row.get('cfg') == 'F0+F4'
+            or key in {'bGraph','bSpatial'})
+
+
+def execution_blocker(key, row, access, authority, cost, *, now, expires, start, graph=None):
     purpose = purpose_for(key, row, access)
+    if key == 'bGraph' and authority:
+        facts = authority['facts']
+        if (not authority['B_H25'] or not facts['scope_current'] or facts['role'] != 'coordinator'
+                or not (facts['canonical_book'] and facts['verified_receipt'])):
+            return 'resource_capability'
+    if authority and needs_road(key, row, access):
+        graph_proof = authority['facts']['derived_graph']
+        graph_purpose = 'B-tree' if purpose is None else purpose
+        origin = (graph or {}).get('road_identity') or {}
+        road_available = authority['B_R'] and (not origin or
+             (origin['source'] == authority['facts']['road_source']
+              and origin['station_order'] == authority['facts']['road_station_order']))
+        protected = bool(graph_proof and graph and origin and graph_proof['expires'] > now
+              and graph_purpose in graph_proof['purposes'] and graph_proof['run'] == graph['id']
+              and graph_proof['artifact'] == fingerprint(graph['artifacts'])
+              and graph_proof['science'] == graph['science']
+              and graph_proof['source'] == origin['source']
+              and graph_proof['station_order'] == origin['station_order'])
+        if not (road_available or protected):
+            return 'road_input'
+        if not road_available and start and now + cost['seconds'] >= graph_proof['expires']:
+            return 'resource_window'
+    elif purpose is None and key == 'bGraph' and not authority:
+        return 'resources'
     if purpose is None:
         return None
     if not authority or authority['mode'] != 'synthetic':
@@ -309,8 +381,7 @@ def execution_blocker(key, row, access, authority, cost, *, now, expires, start)
     d = authority['qualified_devices'].get(authority['selected_device'])
     if d is None or purpose not in d['purposes']:
         return 'no_qualified_device'
-    allow_b_readiness = ((key in B_CALIBRATION or key == 'bBase') and authority['B_H25']
-                         and (purpose != 'B-graph' or authority['B_R']))
+    allow_b_readiness = (key in B_CALIBRATION or key == 'bBase') and authority['B_H25']
     allow_a_readiness = key in ('aCache', 'aBase', 'aCal') and authority['A_cache']
     partial_source = {'aStation': 'station_source', 'aEvent': 'event_source'}.get(key)
     allow_partial_text = (partial_source is not None and authority[partial_source] and authority['A_cache']
@@ -330,21 +401,149 @@ def execution_blocker(key, row, access, authority, cost, *, now, expires, start)
     return None
 
 
-def settlement_cost(quoted_cost, artifacts, usage=None):
+def capacity_blocker(authority, *, now, spent, active, cost, branch, since_a, since_b,
+                     new_a_open, external_wall, external_spent, raw_b_reserve,
+                     lifetime_disk, current_disk):
+    """Use current obligations at admission, reservation, queue and completion.
+
+    Plans at measurement exclude old open liabilities. New A work substitutes
+    for the measured A plan. B's reserve is consumed by B work only. Confirmed
+    work already performed spends project budget and shrinks the remainder;
+    it consumes no future wall time.
+    """
+    remaining_a = max(0, authority['A_plan_seconds'] - since_a - new_a_open
+                      - (cost['seconds'] if branch == 'A' else 0))
+    remaining_b = max(0, authority['B_reserved_seconds'] - since_b
+                      - (cost['seconds'] if branch == 'B' else 0))
+    keep_b = max(raw_b_reserve, remaining_b)
+    open_seconds = active['seconds'] + cost['seconds']
+    base = open_seconds + keep_b + external_wall + authority['wrapup_seconds']
+    if spent['seconds'] + external_spent + base + remaining_a > authority['project_seconds']:
+        return 'admitted_project_seconds'
+    if base + remaining_a > authority['wall_deadline'] - now:
+        return 'resource_wall_obligations'
+    f = authority['facts']
+    planned = f['planned_disk_b']
+    if ceildiv(5 * max(lifetime_disk, planned), 4) > authority['project_disk_bytes']:
+        return 'total_combined_disk'
+    if ceildiv(5 * max(current_disk, planned), 4) > authority['current_storage_free_bytes']:
+        return 'current_combined_disk'
+    ram = max(active['ram_bytes'] + cost['ram_bytes'], f['peak_ram_mib'] * MIB)
+    if ceildiv(5 * ram, 4) > authority['ram_bytes']:
+        return 'admitted_ram_capacity'
+    return None
+
+
+def normalize_work(work):
+    """Copy well-formed evidence into a bounded, canonical journal value."""
+    if work is None:
+        return None
+    if (type(work) is not dict or set(work) - {'job', 'quote', 'runs', 'best_round'}
+            or not fingerprint_ok(work.get('job')) or not fingerprint_ok(work.get('quote'))
+            or type(work.get('runs')) is not list or len(work['runs']) > 120):
+        return 'invalid'
+    normalized = {'job': work['job'], 'quote': work['quote'], 'runs': []}
+    if 'best_round' in work:
+        if not natural(work['best_round']) or not 1 <= work['best_round'] <= 60:
+            return 'invalid'
+        normalized['best_round'] = work['best_round']
+    for run in work['runs']:
+        if (type(run) is not dict or set(run) != {'phase', 'round', 'arm', 'spans'}
+                or type(run['phase']) is not str or len(run['phase']) > 16
+                or not natural(run['round']) or run['round'] == 0
+                or (run['arm'] is not None and (type(run['arm']) is not str or len(run['arm']) > 128))
+                or type(run['spans']) is not list or len(run['spans']) > 200):
+            return 'invalid'
+        spans = []
+        for group in run['spans']:
+            if type(group) is not list or len(group) != 3 or not all(natural(x) for x in group):
+                return 'invalid'
+            spans.append(list(group))
+        normalized['runs'].append(run | {'spans': spans})
+    return normalized
+
+
+def workload_cost(job_id, job, work, *, complete=True):
+    """Verify contiguous physical work separately from workload upper bounds."""
+    quotation = job['quote']
+    kind, basis = quotation['kind'], quotation['basis']
+    tracked = (kind in {'A_fit', 'validation_replay', 'B_tree_fit', 'B_graph_fit'}
+               or 'arms' in basis)
+    if not tracked:
+        require(work is None, 'workload_unexpected')
+        return None
+    require(type(work) is dict and work['job'] == job_id and work['quote'] == fingerprint(quotation),
+            'workload_identity')
+    records = work['runs']
+    require(records or not complete, 'workload_incomplete')
+    if kind == 'A_fit':
+        specs = [(phase, epoch, None, n, basis['physical_batch'])
+                 for epoch in range(1, basis['maximum_epochs'] + 1)
+                 for phase, n in [('train', basis['train_origins']), ('validation', basis['validation_origins'])]]
+    elif kind == 'validation_replay':
+        specs = [('validation', 1, None, basis['origins'], basis['physical_batch'])]
+    elif 'arms' in basis:
+        specs = [('held', 1, arm, basis['origins_per_arm'], basis['physical_batch']) for arm in basis['arms']]
+    else:
+        specs = [(basis['work_unit'], 1, None, 1, 1)]
+    require(len(records) <= len(specs), 'workload_extra')
+    if complete:
+        require((len(records) >= 2 and len(records) % 2 == 0) if kind == 'A_fit'
+                else len(records) == len(specs), 'workload_incomplete')
+    if 'best_round' in work:
+        require(kind == 'A_fit' and work['best_round'] <= len(records) // 2, 'workload_best_round')
+    batches = updates = 0
+    for index, (record, (phase, epoch, arm, origins, width)) in enumerate(zip(records, specs)):
+        require((record['phase'], record['round'], record['arm']) == (phase, epoch, arm),
+                'workload_phase')
+        cursor = 0
+        for first, length, repeat in record['spans']:
+            require(first == cursor and repeat > 0 and length == min(width, origins - cursor)
+                    and length > 0 and cursor + length * repeat <= origins, 'workload_span')
+            cursor += length * repeat
+            batches += repeat
+        if complete or index + 1 < len(records):
+            require(cursor == origins, 'workload_incomplete')
+        if phase == 'train' and cursor == origins:
+            updates += ceildiv(cursor, basis['effective_batch'])
+    # B work is attested by unit, with no artificial neural-batch charge.
+    if kind in {'B_tree_fit', 'B_graph_fit'}:
+        batches = 0
+    return {'batches': batches, 'update_steps': updates}
+
+
+def settlement_cost(quoted_cost, artifacts, usage=None, *, job_id=None, job=None, work=None,
+                    complete=True):
     """Charge verified use or retain the quote. Record real overage in full."""
     durable_bytes = sum(len(data) for data in artifacts.values())
     retained = quoted_cost | {'disk_bytes': max(durable_bytes, quoted_cost['disk_bytes'])}
     # Registration records its small synthetic evidence in the journal as
     # control metadata. It has no produced scientific artifact to charge.
     if not any(quoted_cost.values()):
+        if work is not None:
+            return retained, 'workload_unexpected'
         return (dict(quoted_cost), None) if usage is None or usage == quoted_cost else (retained, 'usage_identity')
+    resource_error = None
+    if job is not None:
+        try:
+            verified = workload_cost(job_id, job, work, complete=complete)
+            if usage is not None and type(usage) is dict and verified is not None:
+                require(usage.get('batches') == verified['batches'], 'usage_workload_mismatch')
+        except CostError as error:
+            resource_error = str(error)
+    if resource_error is not None:
+        if type(usage) is dict and set(usage) == set(DIMENSIONS) and all(natural(n) for n in usage.values()):
+            retained = {k: max(retained[k], usage[k]) for k in DIMENSIONS}
+        return retained, resource_error
     if usage is None:
         return retained, 'actual_disk_exceeds_quote' if durable_bytes > quoted_cost['disk_bytes'] else None
     if (type(usage) is not dict or set(usage) != set(DIMENSIONS)
             or not all(natural(n) for n in usage.values())):
         return retained, 'usage_identity'
-    if usage['disk_bytes'] < durable_bytes or any(quoted_cost[k] > 0 and usage[k] == 0
-                                                  for k in ('seconds', 'ram_bytes', 'batches', 'vram_bytes')):
+    required = ('seconds', 'ram_bytes', 'vram_bytes')
+    if complete:
+        required += ('batches',)
+    if usage['disk_bytes'] < durable_bytes or any(quoted_cost[k] > 0 and usage[k] == 0 for k in required):
         return {k: max(retained[k], usage[k]) for k in DIMENSIONS}, 'usage_below_evidence'
     if any(usage[k] > quoted_cost[k] for k in DIMENSIONS):
         return {k: max(retained[k], usage[k]) for k in DIMENSIONS}, 'actual_cost_exceeds_quote'
@@ -364,5 +563,6 @@ def fixture_facts(tier, now, expires, device, **overrides):
                     b_tree_estimate_s=2, b_graph_estimate_s=2, dedicated_B_s=1, consumed_B_s=0,
                     other_outstanding_s=0, disk_free_b=limits['disk_bytes'] * 2, user_disk_b=limits['disk_bytes'],
                     planned_disk_b=96, inode_free=64, inode_need=8, max_ram_mib=6144, peak_ram_mib=256,
-                    min_gpu_mib=8000)
+                    min_gpu_mib=8000, road_source=sha256(b'teacher road').hexdigest(),
+                    road_station_order=sha256(b'exact station order').hexdigest())
     return Facts(**(defaults | overrides))

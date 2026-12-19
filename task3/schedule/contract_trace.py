@@ -70,6 +70,10 @@ def visibility_bindings(row_id, row, actor):
         fields = ("approved_event_fact_text" if row_id in ("aEvent", "aHeldText")
                   else "encoded_event_vector_and_approved_gate")
         result["V14"] = (actor, fields, timing)
+    if cfg == "C":
+        result["V09"] = (actor, "observed_weather_teaching_scenario", "C_hindcast_only")
+    if row_id == "aScore":
+        result["V18"] = (actor, "held_labels_one_frozen_confirmation", "only_after_aLock")
     if row_id == "bTune" or cfg in ("mix", "depth6", "eta03", "L1"):
         fields = "tuning_curves_and_feature_removal_summaries" if row_id == "bTune" else "approved_feature_view"
         result["V05"] = (actor, fields, "development_history_only")
@@ -85,3 +89,85 @@ def gap_view(row_id):
         permission = "scoringRole" if row_id == "bConfirm" else "isolatedBConfirmView"
         return {"day": 22, "purpose": "locked_confirmation", "permission": permission}
     return None
+
+# Approved link identities from the course requirements and project boundary.
+# Keep these independent of the editable requirement descriptions.
+REQUIREMENT_LINKS = {
+    "B01": "B0 B6", "B02": "B0 B6", "B03": "B3", "B04": "B3 B5", "B05": "B3",
+    "B06": "B1 B3 B4 B6", "B07": "B5", "B08a": "B1 B3", "B08b": "B3 B5",
+    "B08c": "B3 B4", "B09": "B6", "B10": "B0 B6",
+    "A01": "A0", "A02": "A7", "A03": "A4 A5", "A04": "G1 G2", "A05": "G2",
+    "A06": "G1 G2", "A07": "G2", "A08": "G2 G3", "A09": "G1", "A10": "A6 A7",
+    "A11": "G3 A7", "A12": "A1 A2 G3",
+    "P01": "B6 A7 G3", "P02": "B0 A0 G1", "P03": "B2 A3 G3", "P04": "B6 A7 G3",
+    "X01": "B2 B5", "X02": "A3", "X03": "A2", "X04": "A5", "X05": "A5 A6",
+    "X06": "A2", "X07": "B0 A0", "X08": "B1 B4 B5 A1 A2 A3 A5 A6 A7 G1 G2 G3",
+    "Z01": "",
+}
+EVIDENCE_PRODUCTS = {
+    "B0": "coverage与grid", "B1": "naive_daily", "B2": "gap_pairs", "B3": "features_delta",
+    "B4": "curves与removals", "B5": "graph_pairs", "B6": "confirmation及prediction",
+    "A0": "cache_gate与raw_alignment分开", "A1": "baselines", "A2": "context", "A3": "prior_pairs",
+    "A4": "text_manifest", "A5": "factorial", "A6": "margins及cost", "A7": "paired_test",
+    "G1": "input_trace", "G2": "replay_cases", "G3": "live_receipts",
+}
+
+# These cells select registered policies, not free-text interpretation.
+# Other descriptive columns remain editable; the trace records these rules
+# and has no authority to grant data or dispatch a job.
+VIEW_RULES = {
+    "V05": {
+        "事件与可用截止": "strict_prior_day",
+        "拟合与刷新": "prefix_only_exclude_gap_probes",
+    },
+    "V09": {
+        "事件与可用截止": "observed_only_after_weather_event",
+        "拟合与刷新": "C_only_train_weather_calendar_Hrest",
+        "教学资格": "C_hindcast_only",
+        "起报可用资格": "no_observed_future_weather",
+    },
+    "V14": {
+        "事件与可用截止": "event_source_announced_before_origin",
+        "拟合与刷新": "U_listed_all_V_gate_W_structured_J_same_facts",
+        "缺失处理": "unlisted_zero_missing_source_blocked",
+        "教学资格": "fixed_eval_E_SE_U_V_W_J",
+        "起报可用资格": "strict_origin_blocked_without_period_evidence",
+    },
+    "V18": {
+        "事件与可用截止": "held_labels_only_after_freeze",
+        "拟合与刷新": "isolate_held_labels_from_training_and_selection",
+        "教学资格": "one_frozen_confirmation",
+        "起报可用资格": "never_planner_metrics",
+    },
+}
+
+
+def validate_contract_sources(requirements, families, visibility, executable_ids):
+    """Validate editable sources before the compiler can derive any overlay."""
+    validate_family_tasks(families, executable_ids)
+    if requirements.keys() != REQUIREMENT_LINKS.keys():
+        raise ValueError("trace/requirements.csv: requirement IDs differ from the approved contract")
+    references = {}
+    for key, row in requirements.items():
+        declared = row["设计ID"].strip()
+        links = [] if declared == "无" else declared.split()
+        expected = REQUIREMENT_LINKS[key].split()
+        if len(set(links)) != len(links) or set(links) != set(expected) or (not links and declared != "无"):
+            raise ValueError(f"trace/requirements.csv {key} 设计ID: {links!r}; expected {expected!r}")
+        authority = "不执行" if key in BACKGROUND_REQUIREMENTS else "边界验证" if key == "Z01" else "待"
+        if row["实施验证"].strip() != authority:
+            raise ValueError(f"trace/requirements.csv {key} 实施验证: expected {authority}")
+        for field in ("来源定位", "未来交付位置"):
+            if not row[field].strip():
+                raise ValueError(f"trace/requirements.csv {key} {field}: empty")
+        references[key] = expected
+    for key, expected in EVIDENCE_PRODUCTS.items():
+        if families[key]["证据去向"].strip() != expected:
+            raise ValueError(f"trace/experiments.csv {key} 证据去向: expected {expected}")
+    if set(visibility) != {f"V{i:02}" for i in range(1, 19)}:
+        raise ValueError("trace/visibility.csv: visibility ID set")
+    for key, columns in VIEW_RULES.items():
+        for column, token in columns.items():
+            if visibility[key][column].strip() != token:
+                raise ValueError(f"trace/visibility.csv {key} {column}: expected policy {token}")
+    return references

@@ -17,6 +17,7 @@ import ledger
 from plan import TIERS, TRIGGERS
 from resource_policy import MIB, fixture_facts
 from routes import CurrentPlan
+from test_workload import work_receipt
 
 D = lambda label: sha256(label.encode()).hexdigest()
 ART = {k: k.encode() for k in ('weights','validation','metadata','metrics')}
@@ -73,10 +74,10 @@ class Rig:
         self.index+=1
         return f'{label}.{self.index}'
 
-    def authorize(self, branch=None, ttl=1000, absent=()):
+    def authorize(self, branch=None, ttl=1000, absent=(), facts=()):
         for subject in (branch,) if branch else ('A','B','shared'):
             p=self.b.plan
-            base={'scopeChange','backupRead','replayApproved','noPair','eligiblePair',
+            base={'scopeChange','backupRead','replayApproved',
                   'documentedExit.mix','sameXAsGap'}
             for k in p.rows:
                 rule=p.access_policy(k)
@@ -85,7 +86,9 @@ class Rig:
             for name in p.reviewed:
                 base.update(f'{t}.{name}' for t in ('notTriggered','documentedExit'))
             lock=self.b.snapshot()['locks'].get(subject,{})
-            self.b.authorize(subject,base-set(absent),self.clock.value+ttl,D(self.op('lease.'+subject)),
+            triggers={'eligiblePair','noPair'}|{f'{t}.{k}' for k,t in TRIGGERS.items()}|{f'notTriggered.{k}' for k in TRIGGERS}
+            self.b.authorize(subject,((base-triggers)|set(facts))-set(absent),
+                             self.clock.value+ttl,D(self.op('lease.'+subject)),
                              lock.get('manifest_sha256'))
 
     def measure(self, amount=None, ttl=1000, proof=None):
@@ -113,7 +116,8 @@ class Rig:
             return data
         started,outputs=self.b.dispatch(self.op('start'),run,execute,role=role)
         res(started,'dispatch_once')
-        res(self.b.finish(self.op('finish'),run,outputs,YES,role=role),'committed')
+        res(self.b.finish(self.op('finish'),run,outputs,YES,role=role,
+                          work=work_receipt(run,self.b.snapshot()['jobs'][run])),'committed')
         return run
 
     def fill(self,*keys,allow_skips=()):
@@ -157,7 +161,8 @@ class Rig:
         started,evidence=self.b.dispatch_replay(self.op('dispatch'),run,REPLAY_IN,batch,execute,role=role)
         if started['result']!='dispatch_once':
             return started
-        return self.b.finish(self.op('settle'),run,evidence,verify,role=role)
+        return self.b.finish(self.op('settle'),run,evidence,verify,role=role,
+                             work=work_receipt(run,self.b.snapshot()['jobs'][run]))
 
     def replay(self,key,**kw):
         return self.execute_replay(key,res(self.approval(key,**kw),'intent_only')['grant'])
@@ -168,8 +173,8 @@ class Rig:
 
     def skip(self,cfg):
         branch='B' if cfg in ('mix','wrong') else 'A'
-        positive='eligiblePair' if cfg=='mix' else TRIGGERS[cfg]+'.'+cfg
-        self.authorize(branch,absent={positive})
+        negative='noPair' if cfg=='mix' else 'notTriggered.'+cfg
+        self.authorize(branch,facts={negative})
         return self.b.decide(self.op(cfg),cfg,'skip',D('not supported: '+cfg))
 
     def restore(self,key,data=ART):
@@ -239,11 +244,13 @@ def cents(root,out):
     claim=res(r.reserve_replay('H.42',res(r.approval('H.42'),'intent_only')['grant']),'reserved')['job']
     res(r.b.start(r.op('dispatch'),claim,role='student',inputs=REPLAY_IN,physical_batch=8),'dispatch_once')
     old_sample=next(reversed(r.b.snapshot()['samples']))
+    original=r.b.snapshot()['samples'][old_sample]
     r.measure(GO)
     r.clock.tick()
-    old=r.measure_at(r.op('meter'),old_sample,LARGE,r.clock.value+100)['result']
-    case('C06',['old_measurement','running',26],
-         [old,r.b.snapshot()['jobs'][claim]['state'],r.b.snapshot()['jobs'][claim]['cost']['batches']],r)
+    old=r.measure_at(r.op('meter'),old_sample,LARGE,original['expires'],at=original['at'])['result']
+    altered=r.measure_at(r.op('meter'),old_sample,LARGE,r.clock.value+100)['result']
+    case('C06',['old_measurement','measurement_conflict','running',26],
+         [old,altered,r.b.snapshot()['jobs'][claim]['state'],r.b.snapshot()['jobs'][claim]['cost']['batches']],r)
     r.b.close()
     r.b=Ledger.open(r.root,'lab',now=r.clock)
     r.authorize()
@@ -341,7 +348,7 @@ def controls(root,out):
             if n=='parent': r.incident('H.42','scientific')
             if n=='expiry': r.clock.tick(1500)
             return True
-        verdict=r.b.finish(r.op('finish'),job,ART,veto)
+        verdict=r.b.finish(r.op('finish'),job,ART,veto,work=work_receipt(job,r.b.snapshot()['jobs'][job]))
         case('C14',['prerequisite' if n=='parent' else 'permission','quarantined',False],
              [verdict['result'],verdict['state'],'O.42' in r.b.valid()],r)
         r.close()

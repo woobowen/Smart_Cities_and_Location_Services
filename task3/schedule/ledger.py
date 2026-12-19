@@ -1,4 +1,4 @@
-"""R1.5.1 single-project synthetic execution. No scheduler or model adapters."""
+"""R1.5.3 single-project synthetic execution. No scheduler or model adapters."""
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
@@ -17,10 +17,11 @@ from types import MappingProxyType
 
 from routes import B_DECISIONS, CurrentPlan
 from plan import TIERS, TRIGGERS
-from resource_policy import (DIMENSIONS, TIER_LIMITS, CostError, execution_blocker,
-                             measurement, quote, settlement_cost)
+from resource_policy import (DIMENSIONS, TIER_LIMITS, CostError, capacity_blocker,
+                             execution_blocker, measurement, needs_road, normalize_work,
+                             quote, settlement_cost)
 
-SCHEMA = 'lab3-r152-synthetic-1'
+SCHEMA = 'lab3-r153-synthetic-1'
 CUMULATIVE = DIMENSIONS[:3]
 PEAK = DIMENSIONS[3:]
 POOLS = ('A', 'tree', 'graph', 'shared')
@@ -166,6 +167,7 @@ class Ledger:
         self._registry=digest([registry_stat.st_dev,registry_stat.st_ino])
         self.path = root / (project + '.json')
         self._anchor = root / (project + '.anchor')
+        self._fact_fence = root / (project + '.science-pending')
         self._fd = os.open(root / (project + '.lock'), os.O_RDWR | os.O_CREAT
                            | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
         self._mutex = RLock()
@@ -175,6 +177,8 @@ class Ledger:
         self._fault = fault or (lambda point, op: None)
         self._unknown = None
         self._committing = None
+        self._changing = False
+        self._unwritten_facts = {}
         self._lease = {}
         self._catalog = {}
         self._current_calibration = {}
@@ -193,14 +197,15 @@ class Ledger:
             durable_dir(root)
             self._active_sample = None
             if creation:
-                ensure(not os.path.lexists(self.path) and not os.path.lexists(self._anchor), 'existing_project')
+                ensure(not any(os.path.lexists(p) for p in (self.path,self._anchor,self._fact_fence)),
+                       'existing_project')
                 tier, b_route, limits = creation
                 plan = CurrentPlan(tier, b_route=b_route, dynamic=True)
                 self._state = dict(schema=SCHEMA, project=project, registry=self._registry, route='full',
                     tier=tier, b_route=b_route, outcomes={}, plan=plan_id(plan),
                     code=execution_code(), limits=self._limits(limits, plan), events=[],
                     receipts={}, jobs={}, results={}, science_bad={}, incidents={}, grants={},
-                    locks={}, decisions={}, decision_history=[],
+                    locks={}, decisions={}, decision_history=[], science_facts={},
                     revisions={k: 0 for k in BRANCHES}, samples={})
                 self._write_anchor(self._state)
                 self._commit(self._state, 'create')
@@ -208,6 +213,7 @@ class Ledger:
                 self._state = read_atomic(self.path)
                 self._validate(project, self._state)
                 self._verify_anchor(self._state)
+                self._load_fact_fence()
                 if self._state['events']:
                     self._last_time=self._state['events'][-1]['at']
         except BaseException:
@@ -238,6 +244,7 @@ class Ledger:
         if os.getpid() != self._pid:
             raise LedgerError('inherited_writer')
         with self._writer_mutex():
+            ensure(not self._changing, 'state_change_in_progress')
             if self._fd is not None:
                 os.close(self._fd)
                 self._fd = None
@@ -255,6 +262,7 @@ class Ledger:
     def _ready(self):
         ensure(os.getpid() == self._pid, 'inherited_writer')
         ensure(self._fd is not None, 'closed_ledger')
+        ensure(not self._changing, 'state_change_in_progress')
         if self._unknown is not None:
             raise Indeterminate(self._unknown)
 
@@ -271,7 +279,7 @@ class Ledger:
     def _validate(self, project, state):
         keys = {'schema','project','registry','route','tier','b_route','outcomes','plan','code','limits',
                 'events','receipts','jobs','results','science_bad','incidents','grants',
-                'locks','decisions','decision_history','revisions','samples'}
+                'locks','decisions','decision_history','science_facts','revisions','samples'}
         ensure(type(state) is dict and set(state) == keys and state['schema'] == SCHEMA
                and state['project'] == project and state['registry']==self._registry
                and state['route'] == 'full'
@@ -294,20 +302,32 @@ class Ledger:
                     head=events[-1]['hash'] if events else None, genesis=digest(state['limits']),
                     state_hash=digest(state))
 
-    def _write_anchor(self, state):
-        head=self._head(state)
+    def _write_local_record(self, path, body):
         tmp=None
         try:
             with tempfile.NamedTemporaryFile(dir=self.path.parent,delete=False,mode='wb') as f:
                 tmp=f.name
-                f.write(encoded({'state':head,'sha256':digest(head)}))
+                f.write(encoded({'state':body,'sha256':digest(body)}))
                 f.flush()
                 os.fsync(f.fileno())
-            os.replace(tmp,self._anchor)
+            os.replace(tmp,path)
             durable_dir(self.path.parent)
         finally:
             if tmp is not None:
                 Path(tmp).unlink(missing_ok=True)
+
+    def _write_anchor(self, state):
+        self._write_local_record(self._anchor, self._head(state))
+
+    def _load_fact_fence(self):
+        try:
+            record = read_atomic(self._fact_fence)
+        except FileNotFoundError:
+            ensure(not self._state['science_facts'], 'missing_scientific_fence')
+            return
+        ensure(record['registry'] == self._registry and record['project'] == self._state['project']
+               and type(record['pending']) is dict, 'invalid_scientific_fence')
+        self._unwritten_facts = record['pending']
 
     def _verify_anchor(self, state):
         # Same private root and an independent monotonic witness protect
@@ -357,6 +377,7 @@ class Ledger:
             self._fault('after_directory_fsync', op)
             self._fault('before_witness',op)
             self._write_anchor(next_state)
+            self._fault('before_response', op)
         except BaseException as error:
             if renamed:
                 self._unknown = op
@@ -365,30 +386,48 @@ class Ledger:
                 Path(tmp).unlink(missing_ok=True)
             raise
 
-    def _change(self, op, kind, intent, act, *, before_commit=None):
+    def _change(self, op, kind, intent, act, *, internal=False, regulated=True):
         with self._writer_mutex():
             self._ready()
-            ensure(id_ok(op) and op != 'create', 'invalid_operation')
+            ensure((type(op) is str and op.startswith('@') and id_ok(op[1:]))
+                   if internal else (id_ok(op) and op != 'create'), 'invalid_operation')
             request = digest([kind, intent])
             previous = self._state['receipts'].get(op)
             if previous is not None:
                 ensure(request == previous['request'], 'operation_conflict')
                 return deepcopy(previous['response'])
-            state = deepcopy(self._state)
-            now = self._time()
-            result = act(state, now)
-            event = dict(index=len(state['events']), at=now, op=op, kind=kind, request=request,
-                         intent=intent, response=result, plan=state['plan'],
-                         previous=state['events'][-1]['hash'] if state['events'] else None,
-                         previous_state=digest(self._state))
-            event['hash'] = digest(event)
-            state['events'].append(event)
-            state['receipts'][op] = event
+            original = self._state
+            self._changing = True
             try:
-                guard = None if before_commit is None else lambda: before_commit(result)
-                self._commit(state, op, guard)
-                self._state = state
-                self._committing = None
+                for _ in range(4):
+                    state = deepcopy(original)
+                    now = self._time()
+                    result = act(state, now)
+                    event = dict(index=len(state['events']), at=now, op=op, kind=kind, request=request,
+                                 intent=intent, response=result, plan=state['plan'],
+                                 previous=state['events'][-1]['hash'] if state['events'] else None,
+                                 previous_state=digest(original))
+                    event['hash'] = digest(event)
+                    state['events'].append(event)
+                    state['receipts'][op] = event
+
+                    def guard():
+                        last = self._time()
+                        if last != now:
+                            raise _EligibilityChanged('commit_clock_advanced')
+
+                    try:
+                        self._commit(state, op, guard if regulated else None)
+                    except _EligibilityChanged:
+                        # The prepared file never replaced the last snapshot.
+                        # Rebuild eligibility and timestamp together so a meter
+                        # taken while prepared work was pending cannot miss it.
+                        continue
+                    self._state = state
+                    self._committing = None
+                    break
+                else:
+                    raise LedgerError('unstable_commit_clock')
             except BaseException as error:
                 # The durable checkpoint can lead memory even if the witness
                 # was written. Only a verified reread may resolve this window.
@@ -401,13 +440,17 @@ class Ledger:
                     if not isinstance(error, Indeterminate):
                         raise Indeterminate(op) from error
                 raise
+            finally:
+                self._changing = False
             return deepcopy(result)
 
     def reconcile(self, op):
         """Read the current durable receipt without writing a business event."""
-        ensure(id_ok(op), 'invalid_operation')
+        ensure(id_ok(op) or (type(op) is str and op.startswith('@') and id_ok(op[1:])),
+               'invalid_operation')
         with self._writer_mutex():
             ensure(self._fd is not None, 'closed_ledger')
+            ensure(not self._changing, 'state_change_in_progress')
             if self._unknown is not None:
                 ensure(op == self._unknown, 'reconcile_original_op')
                 durable_dir(self.path.parent)
@@ -415,10 +458,14 @@ class Ledger:
             self._validate(self._state['project'], latest)
             self._verify_anchor(latest)
             self._state = latest
+            for cfg, reference in list(self._unwritten_facts.items()):
+                if latest['science_facts'].get(cfg, {}).get('proof') == reference['proof']:
+                    del self._unwritten_facts[cfg]
             self._unknown = None
             self._committing = None
             return {'result': 'reconciled', 'target': op, 'reopened': self._opened,
-                    'target_receipt': deepcopy(latest['receipts'].get(op))}
+                    'target_receipt': deepcopy(latest['receipts'].get(op)),
+                    'execution_authority': False}
 
     @property
     def plan(self):
@@ -452,7 +499,26 @@ class Ledger:
                 and science(before) == science(after))
 
     @staticmethod
-    def _active_decision(state, plan, cfg, valid):
+    def _fact_scope(state, cfg):
+        return [state['tier'], state['b_route'] if cfg in B_DECISIONS else 'full']
+
+    @staticmethod
+    def _fact_markers(cfg):
+        if cfg == 'mix':
+            return 'eligiblePair', 'noPair'
+        return TRIGGERS[cfg] + '.' + cfg, 'notTriggered.' + cfg
+
+    def _scientific_fact(self, state, cfg, now):
+        scope = self._fact_scope(state, cfg)
+        pending = self._unwritten_facts.get(cfg)
+        fact = state['science_facts'].get(cfg)
+        if pending and pending['scope'] == scope and (not fact or pending['proof'] != fact['proof']):
+            return 'unresolved'
+        if fact and fact['scope'] == scope and now < fact['expires']:
+            return fact['state']
+        return 'unknown'
+
+    def _active_decision(self, state, plan, cfg, valid):
         decision = state['decisions'].get(cfg)
         if not decision or plan.outcomes.get(cfg) != decision['outcome']:
             return False
@@ -462,20 +528,24 @@ class Ledger:
         policy_key = 'featureChoice' if cfg == 'mix' else 'decision.' + cfg
         if decision['rule'] != digest(plan.access_policy(policy_key)):
             return False
+        expected = 'not_triggered' if decision['outcome'] == 'skip' else 'triggered'
+        if self._scientific_fact(state, cfg, self._last_time) != expected:
+            return False
         return all(parent in valid and digest(state['results'][parent]) == proof
                    for parent, proof in decision['parents'].items())
 
-    @staticmethod
-    def _valid(state, plan):
+    def _valid(self, state, plan):
         valid = set()
         for key in plan.order:
             item=state['results'].get(key)
             if (item and key not in state['science_bad'] and key not in state['incidents']
                     and Ledger._result_matches(state, plan, key, item)
                     and valid.issuperset(plan.rows[key]['needs'])
-                    and (key != 'featureChoice' or Ledger._active_decision(state, plan, 'mix', valid))
+                    and (key != 'featureChoice' or self._active_decision(state, plan, 'mix', valid))
+                    and (plan.rows[key].get('cfg') != 'mix'
+                         or self._active_decision(state, plan, 'mix', valid))
                     and (not key.startswith('decision.') or
-                         Ledger._active_decision(state, plan, key.split('.')[1], valid))
+                         self._active_decision(state, plan, key.split('.')[1], valid))
                     and (not item.get('alias_of') or item['alias_of'] in valid)):
                 valid.add(key)
         return valid
@@ -483,14 +553,18 @@ class Ledger:
     def valid(self):
         with self._writer_mutex():
             self._ready()
+            self._time()
             return self._valid(self._state, self._plan(self._state))
 
-    def authorize(self, branch, permissions, expires, proof, manifest=None):
+    def authorize(self, branch, permissions, expires, proof, manifest=None, *, science_expires=None):
         """Accept a trusted simulated issuer's proof for this process only."""
         with self._writer_mutex():
             self._ready()
+            now = self._time()
+            fact_until = expires if science_expires is None else science_expires
             ensure(branch in BRANCHES and is_hash(proof) and natural(expires)
-                   and expires > self._time() and type(permissions) in (set, frozenset, list, tuple)
+                   and expires > now and natural(fact_until) and fact_until > now
+                   and type(permissions) in (set, frozenset, list, tuple)
                    and all(id_ok(x) for x in permissions), 'invalid_lease')
             lock = self._state['locks'].get(branch)
             need = lock['manifest_sha256'] if lock else None
@@ -502,10 +576,32 @@ class Ledger:
                    'old_proof')
             self._lease.pop(branch, None)
             self._lease_gen += 1
+            plan = self._plan(self._state)
+            facts = {}
+            for cfg in sorted(plan.reviewed):
+                if branch != ('B' if cfg in B_DECISIONS else 'A'):
+                    continue
+                yes, no = (marker in permissions for marker in self._fact_markers(cfg))
+                if yes or no:
+                    facts[cfg] = dict(scope=self._fact_scope(self._state,cfg), proof=proof,
+                        state='conflicting' if yes and no else 'triggered' if yes else 'not_triggered',
+                        expires=fact_until)
+            self._unwritten_facts.update(facts)
+            if facts:
+                self._write_local_record(self._fact_fence, dict(registry=self._registry,
+                    project=self._state['project'], pending=self._unwritten_facts))
             intent=dict(branch=branch,permissions=sorted(set(permissions)),expires=expires,proof=proof,
-                        revision=self._state['revisions'][branch],manifest=manifest)
-            self._change('lease.'+digest([self._session,self._lease_gen])[:40],
-                         'lease_observed',intent,lambda _,__: {'result':'current_session_only'})
+                        revision=self._state['revisions'][branch],manifest=manifest,science_facts=facts)
+            def observe(state, current):
+                if current >= expires or (facts and current >= fact_until):
+                    return {'result':'invalid_lease'}
+                state['science_facts'].update(facts)
+                return {'result':'current_session_only'}
+            result = self._change('@lease.'+digest([self._session,self._lease_gen])[:40],
+                                  'lease_observed',intent,observe,internal=True)
+            ensure(result['result'] == 'current_session_only', result['result'])
+            for cfg in facts:
+                self._unwritten_facts.pop(cfg, None)
             self._lease[branch] = Lease(frozenset(permissions), expires, proof,
                     self._state['revisions'][branch], self._lease_gen, manifest)
             return self._lease_gen
@@ -520,8 +616,9 @@ class Ledger:
             else:
                 self._lease.pop(branch, None)
             self._lease_gen+=1
-            self._change('lease.'+digest([self._session,self._lease_gen])[:40],
-                         'lease_revoked',dict(branch=branch),lambda _,__: {'result':'revoked'})
+            self._change('@lease.'+digest([self._session,self._lease_gen])[:40],
+                         'lease_revoked',dict(branch=branch),lambda _,__: {'result':'revoked'},
+                         internal=True, regulated=False)
 
     def _lease_for(self, state, branch, now):
         lease = self._lease.get(branch)
@@ -537,7 +634,14 @@ class Ledger:
         if role != policy['actor']:
             return 'role'
         lease = self._lease_for(state, policy['branch'], now)
-        if lease is None or not lease.permissions.issuperset(policy['permissions']):
+        science_cfg = ('mix' if key == 'featureChoice' else key.split('.')[1]
+                       if key.startswith('decision.') else plan.rows[key].get('cfg'))
+        required = set(policy['permissions'])
+        if science_cfg in (TRIGGERS.keys() | {'mix'}):
+            required.difference_update(self._fact_markers(science_cfg))
+            if not key.startswith('decision.'):
+                required.discard('documentedExit.' + science_cfg)
+        if lease is None or not lease.permissions.issuperset(required):
             return 'permission'
         valid = self._valid(state, plan)
         if key in state['science_bad'] or not valid.issuperset(plan.rows[key]['needs']):
@@ -653,11 +757,13 @@ class Ledger:
         active = {k: sum(j['cost'][k] for j in jobs if j['state'] in LIVE) for k in DIMENSIONS}
         return spent, active
 
-    def measure(self, op, sample_sha, available, expires, *, measured_at=None, device=None, facts=None):
+    def measure(self, op, sample_sha, available, expires, *, measured_at=None, device=None, facts=None,
+                sequence=None):
         # The proof reports gross headroom before subtracting this ledger's
         # open reservations. Measured durable output is reflected in its base.
         with self._writer_mutex():
             self._ready()
+            ensure(id_ok(op) and op != 'create', 'invalid_operation')
             now = self._time()
             receipt = self._state['receipts'].get(op)
             prior = receipt['intent'] if receipt and receipt['kind'] == 'measure' else None
@@ -665,6 +771,7 @@ class Ledger:
             amount = vector(available)
             ensure(is_hash(sample_sha) and (device is None or is_hash(device))
                    and natural(at) and natural(expires) and at <= now
+                   and (sequence is None or natural(sequence))
                    and expires > at and (prior is not None or expires > now), 'invalid_resource_proof')
             try:
                 previous_authority = (prior or {}).get('authority') or {}
@@ -674,10 +781,39 @@ class Ledger:
             except CostError as error:
                 raise LedgerError(str(error)) from error
             intent = dict(sample=sample_sha, amount=amount, at=at, expires=expires, device=device,
-                          authority=authority)
+                          authority=authority, sequence=sequence)
+            def same_facts(item):
+                return all(item[key] == intent[key] for key in
+                           ('at','amount','authority','expires','device','sequence'))
+            def classify(s):
+                samples = s['samples']
+                if any(item['at'] > at for item in samples.values()):
+                    return 'old_measurement'
+                previous_sample = samples.get(sample_sha)
+                if previous_sample is not None:
+                    return 'old_measurement' if same_facts(previous_sample) else 'measurement_conflict'
+                same_tick = [item for item in samples.values() if item['at'] == at]
+                if not same_tick:
+                    return 'measured'
+                if any(same_facts(item) for item in same_tick):
+                    return 'old_measurement'
+                if sequence is not None and all(item['sequence'] is not None for item in same_tick):
+                    latest = max(item['sequence'] for item in same_tick)
+                    if sequence < latest:
+                        return 'old_measurement'
+                    if sequence > latest:
+                        return 'measured'
+                return 'measurement_conflict'
             def act(s, now):
-                if sample_sha in s['samples'] or any(x['at'] >= at for x in s['samples'].values()):
-                    return {'result': 'old_measurement'}
+                result = classify(s)
+                if result == 'old_measurement':
+                    return {'result': result}
+                if expires <= now:
+                    return {'result': 'invalid_resource_proof'}
+                if result == 'measurement_conflict':
+                    key = digest(['measurement_conflict', op, sample_sha])
+                    s['samples'][key] = intent | {'conflicting': True}
+                    return {'result': result, 'sample': sample_sha}
                 # Delayed receipts may arrive after another settlement.
                 # Subtract only consumption strictly before the sample time;
                 # equal-time settlements remain charged conservatively.
@@ -700,8 +836,7 @@ class Ledger:
                     'baseline': spent, 'baseline_B_seconds': b_spent, 'external_seconds': external}
                 return {'result': 'measured', 'sample': sample_sha, 'baseline': spent}
             existed = op in self._state['receipts']
-            if (not existed and sample_sha not in self._state['samples']
-                    and not any(item['at'] >= at for item in self._state['samples'].values())):
+            if not existed and classify(self._state) != 'old_measurement':
                 self._active_sample = None
             result = self._change(op, 'measure', intent, act)
             # Replayed receipt is audit only. It cannot refresh a session.
@@ -727,10 +862,17 @@ class Ledger:
         try:
             value = quote(key, plan.rows[key], policy, authority, replay_batch=replay_batch)
             why = execution_blocker(key, plan.rows[key], policy, authority, value['cost'],
-                                    now=now, expires=lease.expires, start=True)
+                                    now=now, expires=lease.expires, start=True,
+                                    graph=self._certified_graph(state, plan, key, policy, authority))
         except CostError as error:
             return None, str(error)
         return value, why or 'allowed'
+
+    def _certified_graph(self, state, plan, key, policy, authority):
+        if (authority and needs_road(key, plan.rows[key], policy)
+                and 'bGraph' in self._valid(state, plan)):
+            return state['results']['bGraph']
+        return None
 
     def cost_quote(self, key, *, role='batch'):
         """Return the bound quote for an otherwise authorized synthetic row."""
@@ -743,6 +885,10 @@ class Ledger:
             if why != 'allowed':
                 return {'result': why}
             value, why = self._offer(state, plan, key, now)
+            if why == 'allowed' and any(value['cost'].values()):
+                policy = plan.access_policy(key)
+                why = self._capacity(state, policy['resource_pool'] or 'shared', policy['branch'],
+                                     value['cost'], now)
             return {'result': why, 'quote': value} if why == 'allowed' else {'result': why}
 
     @staticmethod
@@ -750,7 +896,7 @@ class Ledger:
         return sum(j['pool'] == pool and j['fit'] and j['state'] != 'cancelled'
                    for j in state['jobs'].values())
 
-    def _capacity(self, state, pool, branch, cost, now):
+    def _capacity(self, state, pool, branch, cost, now, *, finishing=None):
         limits = state['limits']
         sample = self._sample(state, now)
         if any(cost.values()) and sample is None:
@@ -775,22 +921,35 @@ class Ledger:
                     return 'current_' + key
         authority = (sample or {}).get('authority')
         if authority:
-            if active['ram_bytes'] + cost['ram_bytes'] > authority['ram_bytes']:
-                return 'admitted_ram_capacity'
-            since_B = max(0, basic_seconds - sample.get('baseline_B_seconds', 0))
-            keep_B = (max(0, limits['reserve_b_seconds'] - basic_seconds,
-                          authority['B_reserved_seconds'] - since_B) if branch != 'B' else 0)
-            if spent['seconds'] + active['seconds'] + cost['seconds'] + keep_B + sample['external_seconds'] > (
-                    authority['project_seconds'] - authority['wrapup_seconds']):
-                return 'admitted_project_seconds'
             added_disk = active['disk_bytes'] + active['temp_bytes'] + cost['disk_bytes'] + cost['temp_bytes']
-            if spent['disk_bytes'] + added_disk > min(
-                    authority['project_disk_bytes'], TIER_LIMITS[state['tier']]['disk_bytes'],
-                    limits['total']['disk_bytes']):
+            lifetime_disk = spent['disk_bytes'] + added_disk
+            if lifetime_disk > limits['total']['disk_bytes']:
                 return 'total_combined_disk'
-            current_disk = spent['disk_bytes'] - sample['baseline']['disk_bytes'] + added_disk
-            if current_disk > authority['current_storage_free_bytes']:
-                return 'current_combined_disk'
+            external_spent = max(0, authority['facts']['spent_project_s'] - sample['baseline']['seconds'])
+            since_a = sum(j.get('settled_cost', j['cost'])['seconds'] for j in state['jobs'].values()
+                          if j['pool'] == 'A' and j['state'] in SPENT and j['finished_at'] >= sample['at'])
+            new_a_open = sum(j['cost']['seconds'] for j in state['jobs'].values()
+                             if j['pool'] == 'A' and j['state'] in LIVE and j['reserved_at'] >= sample['at'])
+            if finishing is not None:
+                # A completion has used its existing allocation. It no longer
+                # needs future wall time, and it adds no new reservation.
+                finished = finishing['cost']['seconds']
+                active = active | {'seconds': active['seconds'] - finished}
+                spent = spent | {'seconds': spent['seconds'] + finished}
+                if finishing['pool'] == 'A':
+                    since_a += finished
+                    if finishing['reserved_at'] >= sample['at']:
+                        new_a_open -= finished
+            denial = capacity_blocker(authority, now=now, spent=spent, active=active, cost=cost,
+                branch=branch, since_a=since_a,
+                since_b=max(0, basic_seconds - sample.get('baseline_B_seconds', 0)),
+                new_a_open=new_a_open, external_wall=sample['external_seconds'] - external_spent,
+                external_spent=external_spent,
+                raw_b_reserve=max(0, limits['reserve_b_seconds'] - basic_seconds -
+                                  (cost['seconds'] if branch == 'B' else 0)),
+                lifetime_disk=lifetime_disk, current_disk=lifetime_disk - sample['baseline']['disk_bytes'])
+            if denial:
+                return denial
         return 'allowed'
 
     def _new_job(self, s, plan, key, op, role, offer, kind, now, input_digests=None):
@@ -807,6 +966,12 @@ class Ledger:
         lease = self._lease_for(s, branch, now)
         run_id = digest([s['project'], s['code'], key, digest(row), kind, op])
         offer = deepcopy(offer)
+        if key == 'aScore':
+            prior = sorted(k for k in plan.ancestors('aLock') if plan.rows[k].get('pool') == 'A')
+            unique = {}
+            for arm in prior:
+                unique.setdefault(s['results'][arm]['id'], arm)
+            offer['basis']['arms'] = list(unique.values())
         offer.update(tier=s['tier'], version=s['code'], row=digest(row),
                      parents={k: digest(s['results'][k]) for k in row['needs']},
                      meter=self._active_sample if any(cost.values()) else None,
@@ -814,7 +979,7 @@ class Ledger:
         s['jobs'][run_id] = dict(key=key,pool=pool,branch=branch,role=role,
             row=digest(row),kind=kind,fit=kind=='initial' and 'pool' in row, cost=cost,
             quote=deepcopy(offer), state='reserved', permission=digest([self._session,lease.epoch,lease.proof]),
-            sample=self._active_sample if any(cost.values()) or row.get('pool') else None,
+            sample=self._active_sample if any(cost.values()) or key=='bGraph' else None,
             reserved_at=now, charge=op, starts=0)
         if kind == 'replay':
             s['jobs'][run_id]['incident'] = s['incidents'][key]['id']
@@ -860,21 +1025,23 @@ class Ledger:
             authority = self._sample(s, now)['authority'] | {'selected_device': run['quote']['device']}
             why = execution_blocker(key, plan.rows[key], policy, authority, run['cost'],
                                     now=now, expires=lease.expires,
-                                    start=starting or run['state']=='reserved')
+                                    start=starting or run['state']=='reserved',
+                                    graph=self._certified_graph(s, plan, key, policy, authority))
             if why:
                 return why
-            if starting or run['state'] == 'reserved':
+            if any(run['cost'].values()) and (starting or run['state'] == 'reserved'):
                 device = run['quote']['device']
                 parallel = (authority['facts']['parallel_proof']
                             and authority['facts']['both_jobs_independent']
                             and run['quote']['device_kind'] == 'gpu')
-                if any(other is not run and other['state'] == 'running' and other['sample']
+                if any(other is not run and other['state'] == 'running' and any(other['cost'].values())
                        and (other['quote']['device'] == device or not parallel
                             or other['quote']['device_kind'] != 'gpu'
                             or other['sample'] != self._active_sample)
                        for other in s['jobs'].values()):
                     return 'device_busy'
-            why = self._capacity(s, run['pool'], run['branch'], vector({}), now)
+            why = self._capacity(s, run['pool'], run['branch'], vector({}), now,
+                                 finishing=run if not starting and run['state']=='running' else None)
             if why != 'allowed':
                 return why
         if run['kind'] == 'replay':
@@ -907,13 +1074,14 @@ class Ledger:
             why = self._job_permission(s, run, now)
             if why != 'allowed':
                 if why != 'device_busy':
-                    run.update(state='cancelled', reason=why)
+                    run.update(state='cancelled', reason=why, settlement=op, finished_at=now)
                 return {'result': why, 'job':job, 'executor_calls':0}
             dispatch={}
             if run['kind']=='replay':
                 if (proof!=run['input_digests'] or type(physical_batch) is not int
                         or physical_batch!=run['grant']['physical_batch']):
-                    run.update(state='cancelled',reason='dispatch_input_identity')
+                    run.update(state='cancelled',reason='dispatch_input_identity',
+                               settlement=op,finished_at=now)
                     return {'result':'dispatch_input_identity','job':job,'executor_calls':0}
                 dispatch=dict(input_digests=proof,physical_batch=physical_batch,
                               origins=204,batches=run['cost']['batches'])
@@ -931,22 +1099,24 @@ class Ledger:
             result = self._change(op, 'start',dict(job=job,role=role,inputs=proof,
                                   physical_batch=physical_batch,hot_manifest=hot_manifest),act)
             if previous is not None and result['result'] == 'dispatch_once':
-                cancelled=self._state['receipts'].get('d.'+digest(op)[:40])
-                if cancelled:
-                    return deepcopy(cancelled['response'])
-                return result | {'result':'already_dispatched'}
+                run = self._state['jobs'][job]
+                return result | {'result':'already_dispatched','durable_job_state':run['state']}
             if result['result']=='dispatch_once':
                 # Persistence is a possible time boundary. Recheck before any
                 # caller sees the instruction to run a synthetic worker.
                 why=self._job_permission(self._state,self._state['jobs'][job],
                                          self._time(), starting=True)
                 if why!='allowed':
+                    control = '@cancel.' + digest([op, job, role])[:40]
                     def cancel(s,now):
                         run=s['jobs'][job]
-                        run.update(state='cancelled',starts=0,reason=why,settlement=op,finished_at=now)
+                        ensure(run['state'] == 'running' and run['dispatch'] == op
+                               and run['role'] == role, 'dispatch_identity')
+                        run.update(state='cancelled',starts=0,reason=why,settlement=control,finished_at=now)
                         return {'result':why,'job':job,'executor_calls':0}
-                    return self._change('d.'+digest(op)[:40],'cancel_before_dispatch',
-                                        dict(job=job,reason=why,start=op),cancel)
+                    return self._change(control,'cancel_before_dispatch',
+                        dict(job=job, role=role, reason=why, start=op), cancel,
+                        internal=True, regulated=False)
             return result
 
     def dispatch(self, op, job, executor, *, role='batch'):
@@ -966,6 +1136,7 @@ class Ledger:
             run = self._state['jobs'].get(job)
             if role != 'planner' or not run or run['key'] != 'gLive':
                 return {'result': 'role_or_job'}, None
+            self._time()
             valid = self._valid(self._state, self._plan(self._state))
             if not {'H.42', 'SE.42', 'gReplay', 'aScore', 'aLock'} <= valid:
                 return {'result': 'prerequisite'}, None
@@ -987,7 +1158,7 @@ class Ledger:
             # retry. Adapter settlement is an explicit separate operation.
             return receipt,executor(deepcopy(receipt),frozen)
 
-    def finish(self, op, job, artifacts, verifier, *, role='batch', usage=None):
+    def finish(self, op, job, artifacts, verifier, *, role='batch', usage=None, work=None):
         proof = artifacts_hash(artifacts)
         artifacts = dict(artifacts)
         ensure(artifacts_hash(artifacts) == proof, 'changing_artifacts')
@@ -996,15 +1167,17 @@ class Ledger:
         valid_usage = (type(usage) is dict and set(usage) == set(DIMENSIONS)
                        and all(natural(n) for n in usage.values()))
         usage = deepcopy(usage) if usage is None or valid_usage else 'invalid'
+        work = normalize_work(work)
         intent = dict(job=job, role=role, outputs=proof, usage=usage,
-                      output_bytes=sum(map(len, artifacts.values())))
+                      output_bytes=sum(map(len, artifacts.values())), work=work)
         with self._writer_mutex():
             self._ready()
             previous = self._state['receipts'].get(op)
             run = deepcopy(self._state['jobs'].get(job))
         verdict = False
         if previous is None and run and run['state'] == 'running' and run['role'] == role:
-            verdict = callable(verifier) and verifier(deepcopy(run), deepcopy(proof)) is True
+            check = run | {'reported_work': deepcopy(work), 'reported_usage': deepcopy(usage)}
+            verdict = callable(verifier) and verifier(check, deepcopy(proof)) is True
         def act(s, now):
             current = s['jobs'].get(job)
             if not current or current['role'] != role:
@@ -1013,8 +1186,13 @@ class Ledger:
                 return {'result':'not_running'}
             why = self._job_permission(s, current, now)
             key = current['key']
-            cost, usage_error = settlement_cost(current['cost'], artifacts, usage)
+            cost, usage_error = settlement_cost(current['cost'], artifacts, usage, job_id=job,
+                                               job=current, work=work)
+            # An adverse verifier verdict cannot free any part of the quote.
+            if not verdict:
+                cost = {k: max(cost[k], current['cost'][k]) for k in DIMENSIONS}
             current['settled_cost'] = cost
+            current['work_attested'] = verdict
             expected = current['quote']['required_artifacts']
             if why == 'allowed' and (not verdict or (expected and set(proof) != set(expected))):
                 why = 'independent_validation'
@@ -1032,25 +1210,30 @@ class Ledger:
                 s['results'][key] = dict(id=job, artifacts=proof, row=current['row'],
                     science=s['code'], origin=dict(definition=deepcopy(plan.rows[key]),
                         level=plan.level, ancestors=sorted(plan.ancestors(key))))
+                if key == 'bGraph':
+                    facts = self._sample(s, now)['authority']['facts']
+                    if facts['road_source'] is not None:
+                        s['results'][key]['road_identity'] = {
+                            'source':facts['road_source'], 'station_order':facts['road_station_order']}
             else:
                 del s['incidents'][key]
             return {'result':'committed','job':job}
-        def verify_deadline(result):
-            if result['result'] == 'committed':
-                why = self._job_permission(self._state, self._state['jobs'][job], self._time())
-                if why != 'allowed':
-                    raise _EligibilityChanged(why)
-        with self._writer_mutex():
-            try:
-                return self._change(op, 'finish', intent, act, before_commit=verify_deadline)
-            except _EligibilityChanged:
-                # No rename happened. The same operation now settles with the
-                # verified loss of eligibility, retaining the executed charge.
-                return self._change(op, 'finish', intent, act, before_commit=verify_deadline)
+        return self._change(op, 'finish', intent, act)
 
-    def fail(self, op, job, evidence, *, terminal=False):
+    def fail(self, op, job, evidence, *, terminal=False, usage=None, work=None, verifier=None):
         """Trusted coordinator settlement. Missing or unverified stop stays live."""
         ensure(is_hash(evidence) and type(terminal) is bool, 'invalid_failure_evidence')
+        valid_usage = (type(usage) is dict and set(usage) == set(DIMENSIONS)
+                       and all(natural(n) for n in usage.values()))
+        usage = deepcopy(usage) if usage is None or valid_usage else 'invalid'
+        work = normalize_work(work)
+        with self._writer_mutex():
+            self._ready()
+            previous = self._state['receipts'].get(op)
+            original = deepcopy(self._state['jobs'].get(job))
+        attested = (previous is None and terminal and original and original['state'] == 'running'
+                    and callable(verifier) and verifier(original | {'reported_work': deepcopy(work),
+                        'reported_usage':deepcopy(usage)}, evidence) is True)
         def act(s, now):
             run = s['jobs'].get(job)
             if not run or run['state'] not in LIVE:
@@ -1059,8 +1242,12 @@ class Ledger:
                 return {'result':'unresolved','job':job,'state':run['state']}
             state = 'cancelled' if run['state']=='reserved' else 'failed'
             run.update(state=state, settlement=op, evidence=evidence,finished_at=now)
+            if state == 'failed' and attested and (work is not None or usage is not None):
+                counted, denial = settlement_cost(run['cost'], {}, usage, job_id=job,
+                    job=run, work=work, complete=False)
+                run.update(settled_cost=counted, work_error=denial, work_attested=True)
             return {'result':state,'job':job}
-        return self._change(op,'fail',dict(job=job,evidence=evidence,terminal=terminal),act)
+        return self._change(op,'fail',dict(job=job,evidence=evidence,terminal=terminal,usage=usage,work=work),act)
 
     def invalidate(self, op, key, reason, evidence):
         ensure(reason in {'scientific','missing_validation','damaged'} and is_hash(evidence),
@@ -1130,10 +1317,15 @@ class Ledger:
                 event['kind'] == 'calibration_observed' and event['intent']['proof'] == proof
                 for event in self._state['events']), 'old_proof')
             self._current_calibration.pop(key, None)
-            self._change('calibration.'+digest([self._session,proof])[:40],'calibration_observed',
-                         dict(proof=proof,batch=batch,device=device,expires=expires,key=key,
-                              phase='validation',sample=self._active_sample),
-                         lambda _,__: {'result':'current_session_only'})
+            def observe(s, current):
+                if (current >= expires or not self._lease_for(s,'A',current)
+                        or not self._sample(s,current)):
+                    return {'result':'calibration_permission_or_batch'}
+                return {'result':'current_session_only'}
+            receipt = self._change('@calibration.'+digest([self._session,proof])[:40],
+                'calibration_observed', dict(proof=proof,batch=batch,device=device,expires=expires,key=key,
+                    phase='validation',sample=self._active_sample), observe, internal=True)
+            ensure(receipt['result'] == 'current_session_only', receipt['result'])
             self._catalog[proof] = dict(batch=batch, device=device, expires=expires, key=key,
                                         version=self._state['code'],epoch=lease.epoch,row=digest(self.plan.rows[key]),
                                         sample=self._active_sample,stage='validation')
@@ -1322,6 +1514,9 @@ class Ledger:
             for cfg in sorted(changed):
                 s['decision_history'].append(s['decisions'].pop(cfg))
                 s['results'].pop('decision.' + cfg, None)
+            for cfg in set(s['science_facts']):
+                if reducing or cfg in B_DECISIONS:
+                    del s['science_facts'][cfg]
             self._set_plan(s,new,branches)
             return {'result':'replanned','tier':t,'b_route':b,'revisions':s['revisions'].copy()}
         with self._writer_mutex():
@@ -1352,26 +1547,23 @@ class Ledger:
                     return {'result':'prerequisite'}
                 lease=self._lease_for(s,'B',now)
                 required=set(candidate.access_policy('featureChoice')['permissions'])
-                if outcome in ('run', 'exit'):
-                    required.add('eligiblePair')
+                required.difference_update(self._fact_markers(cfg))
                 if not lease or not lease.permissions.issuperset(required):
                     return {'result':'permission'}
-                if {'eligiblePair', 'noPair'} <= lease.permissions:
-                    return {'result':'conflicting_decision_evidence'}
             else:
                 why=self._qualify(s,candidate,key,'coordinator',now)
                 if why!='allowed':
                     return {'result':why}
-                lease = self._lease_for(s,branch,now)
-                triggered = TRIGGERS[cfg] + '.' + cfg
-                if {triggered, 'notTriggered.' + cfg} <= lease.permissions:
-                    return {'result':'conflicting_decision_evidence'}
-                if outcome == 'exit' and triggered not in lease.permissions:
-                    return {'result':'missing_trigger'}
+            fact = self._scientific_fact(s, cfg, now)
+            if fact == 'conflicting':
+                return {'result':'conflicting_decision_evidence'}
+            if fact != ('not_triggered' if outcome == 'skip' else 'triggered'):
+                return {'result':'missing_trigger' if outcome == 'exit' else 'decision_evidence'}
             self._set_plan(s,candidate,{branch})
             parents = [need] if cfg == 'mix' else plan.rows[key]['needs']
             s['decisions'][cfg] = dict(op=op, cfg=cfg, outcome=outcome, evidence=evidence,
                 tier=s['tier'], route=s['b_route'] if cfg in B_DECISIONS else 'full',
+                trigger_proof=s['science_facts'][cfg]['proof'],
                 rule=digest(candidate.access_policy('featureChoice' if cfg == 'mix' else key)),
                 parents={parent: digest(s['results'][parent]) for parent in parents})
             if cfg!='mix':
