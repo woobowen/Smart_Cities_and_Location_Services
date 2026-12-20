@@ -1,0 +1,165 @@
+{
+  "phase": "val_only",
+  "case_selection": {
+    "cases": {
+      "P": {
+        "column": 135,
+        "gate": 0.5238581895828247,
+        "id": "P",
+        "question": "请用 SE 回顾 2017 年 7 月 28 日站号 753 从 16:00 起的出站客流。给出未来六个半小时区间和各窗预测人次。我还想了解本站周边有什么、当天有哪些场馆活动、站点和活动编码是否实际进入模型。请查证后用简短中文说明依据和限制。",
+        "station": 753
+      },
+      "Z": {
+        "column": 295,
+        "gate": 0.0,
+        "id": "Z",
+        "question": "请用 SE 回顾 2017 年 7 月 28 日南京西路从 16:00 起的六个半小时出站客流。核实车站周边、当天活动和本站实际编码使用情况，解释能否仅凭查到活动就断言它影响了本站预测。",
+        "station": 2041
+      }
+    },
+    "day_index": 88,
+    "max_gate_ties": [
+      753
+    ],
+    "ordered_axis_verified": true,
+    "origin": 20,
+    "station_count": 302,
+    "validation_row": 2,
+    "venues_count": 1
+  },
+  "cases": [
+    {
+      "attempt": "P",
+      "assessment": "FAIL",
+      "station": 753,
+      "gate": 0.5238581895828247,
+      "status": "ERROR_LIMIT",
+      "actions": [
+        "final",
+        null
+      ],
+      "started": "2026-12-20T12:13:28.206495+00:00",
+      "ended": "2026-12-20T12:14:34.985485+00:00",
+      "generations": 2,
+      "valid_json": 1,
+      "dispatches": 0,
+      "cpu_forwards": 0,
+      "cache_hits": 0,
+      "accepted_windows": 0,
+      "ordered_chain": false,
+      "explanation_accepted": false,
+      "cpu_archive_check": null,
+      "session_wall_s": 58.95838542599995,
+      "model_process_segment_wall_s": 60.21128497300015,
+      "peak_rss_kib": 2178912,
+      "record_sha256": "59422d3098aaca95b788bef9029aaed02ecde210c9d9e9b95da7fe3ca73421be"
+    },
+    {
+      "attempt": "P2",
+      "assessment": "PARTIAL",
+      "station": 753,
+      "gate": 0.5238581895828247,
+      "status": "ERROR_LIMIT",
+      "actions": [
+        "search_poi",
+        "predict_outflow",
+        "search_events",
+        "encode_context",
+        null,
+        "final"
+      ],
+      "started": "2026-12-20T12:15:28.283797+00:00",
+      "ended": "2026-12-20T12:16:55.515176+00:00",
+      "generations": 6,
+      "valid_json": 5,
+      "dispatches": 4,
+      "cpu_forwards": 1,
+      "cache_hits": 0,
+      "accepted_windows": 0,
+      "ordered_chain": false,
+      "explanation_accepted": false,
+      "cpu_archive_check": {
+        "atol": 0.02,
+        "max_abs": 0.0004027234681416303,
+        "n": 1812,
+        "outside_atol": 0
+      },
+      "session_wall_s": 79.4198582150002,
+      "model_process_segment_wall_s": 80.87488529199982,
+      "peak_rss_kib": 2227268,
+      "record_sha256": "613a05812574e9e3eea976b6c16d6acccc8f056662333a87f17e69c11dd850e4"
+    },
+    {
+      "attempt": "Z",
+      "assessment": "PARTIAL",
+      "station": 2041,
+      "gate": 0.0,
+      "status": "FINAL",
+      "actions": [
+        "search_poi",
+        "predict_outflow",
+        "search_events",
+        "predict_outflow",
+        "predict_outflow",
+        "train_model",
+        "predict_outflow",
+        "final"
+      ],
+      "started": "2026-12-20T12:17:17.091222+00:00",
+      "ended": "2026-12-20T12:18:27.545366+00:00",
+      "generations": 8,
+      "valid_json": 8,
+      "dispatches": 7,
+      "cpu_forwards": 1,
+      "cache_hits": 3,
+      "accepted_windows": 6,
+      "ordered_chain": false,
+      "explanation_accepted": false,
+      "cpu_archive_check": {
+        "atol": 0.02,
+        "max_abs": 0.0004027234681416303,
+        "n": 1812,
+        "outside_atol": 0
+      },
+      "session_wall_s": 62.470012138999664,
+      "model_process_segment_wall_s": 64.03570525400028,
+      "peak_rss_kib": 2235496,
+      "record_sha256": "f33ccd6f20f86bd115117cb2c170b1ab22193536e214cebfa920ccfadb1e3109"
+    }
+  ],
+  "totals": {
+    "generations": 16,
+    "valid_json": 14,
+    "dispatches": 11,
+    "cpu_forwards": 2,
+    "cache_hits": 3,
+    "accepted_windows": 6
+  },
+  "primary_demo_goal": "PARTIAL",
+  "full_ordered_chains": 0,
+  "complete_explanations": 0,
+  "structured_numerical_finals": 1,
+  "new_fits": 0,
+  "new_encodings": 0,
+  "planner": {
+    "chat_format": "chatml",
+    "device": "cpu",
+    "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "grammar": "JSON schema action/final; no action ordering or value constraints",
+    "license": "Apache-2.0",
+    "max_new_tokens": 420,
+    "n_batch": 256,
+    "n_ctx": 4096,
+    "repeat_penalty": 1,
+    "repo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+    "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+    "runtime": "llama-cpp-python",
+    "runtime_version": "0.3.16",
+    "seed": 42,
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "temperature": 0,
+    "threads": 4,
+    "top_k": 1
+  },
+  "cpu_torch": "2.10.0+cpu"
+}
