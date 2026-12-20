@@ -1,0 +1,126 @@
+{
+  "mode": "真实会话的离线回放",
+  "label": "accept-Q5",
+  "question": "请用 SE 做课堂回顾，检查模型是否就绪，核对站点周边、活动、天气及其编码使用情况，给出 2017 年 8 月 30 日人民广场从 18:00 起六个半小时区间的出站人次并说明依据。",
+  "requested_model": "ecnu-max",
+  "returned_model": "deepseek-flash",
+  "attempt_sha256": "881eac5dbc111f3e06d6a4d2c8db9f9cfec6691975dc53a1aa1cade5e36538bc",
+  "tools": [
+    {
+      "action": "search_poi",
+      "arguments": {
+        "station": 2035
+      },
+      "status": "OK",
+      "observation": "本站 500 m 周边 POI 归档；2017 年同版未经证实"
+    },
+    {
+      "action": "search_events",
+      "arguments": {
+        "date": "2017-08-30"
+      },
+      "status": "OK",
+      "observation": "清单成功查得，当日无列项"
+    },
+    {
+      "action": "encode_context",
+      "arguments": {
+        "date": "2017-08-30",
+        "station": 2035
+      },
+      "status": "OK",
+      "observation": "复用 512 维站点向量，活动门 0，活动分支未启用"
+    },
+    {
+      "action": "get_weather",
+      "arguments": {
+        "date": "2017-08-30",
+        "start_time": "18:00"
+      },
+      "status": "OK",
+      "observation": "归档观测或插值，用于回顾，天气未入模"
+    },
+    {
+      "action": "train_model",
+      "arguments": {
+        "model_name": "SE"
+      },
+      "status": "OK",
+      "observation": "FROZEN_HOT，未新增拟合"
+    },
+    {
+      "action": "predict_outflow",
+      "arguments": {
+        "date": "2017-08-30",
+        "model_name": "SE",
+        "start_time": "18:00",
+        "station": 2035
+      },
+      "status": "OK",
+      "observation": "既有冻结预测查询，返回本站后续六窗",
+      "rows": [
+        [
+          "18:00-18:30",
+          7331.9
+        ],
+        [
+          "18:30-19:00",
+          6275.4
+        ],
+        [
+          "19:00-19:30",
+          4456.0
+        ],
+        [
+          "19:30-20:00",
+          3342.8
+        ],
+        [
+          "20:00-20:30",
+          2922.4
+        ],
+        [
+          "20:30-21:00",
+          2732.7
+        ]
+      ]
+    }
+  ],
+  "answer": {
+    "date": "2017-08-30",
+    "direction": "出站",
+    "model": "SE",
+    "note": "SE 已就绪（未新增拟合）。2017-08-30 当天无列项活动（归档无项目）。编码复用已有 512 维站点向量，本站活动门值为 0.0、未启用活动分支。天气仅为回顾区间内的归档观测或插值，无法证明为起报时可用的预报。天气未入模。基础输入为双向历史、日历和历史均值 HA；历史覆盖 12 个 30 分钟窗口（12:00-18:00），满足模型输入要求。第六窗为 20:30-21:00。",
+    "rows": [
+      [
+        "18:00-18:30",
+        7331.9
+      ],
+      [
+        "18:30-19:00",
+        6275.4
+      ],
+      [
+        "19:00-19:30",
+        4456.0
+      ],
+      [
+        "19:30-20:00",
+        3342.8
+      ],
+      [
+        "20:00-20:30",
+        2922.4
+      ],
+      [
+        "20:30-21:00",
+        2732.7
+      ]
+    ],
+    "source": "A0c",
+    "start_time": "18:00",
+    "station": 2035,
+    "unit": "人次"
+  },
+  "excerpt": "模型原答摘录，省略含教师 POI 归档精确计数的句子"
+}
