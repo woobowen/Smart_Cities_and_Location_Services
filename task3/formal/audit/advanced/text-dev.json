@@ -1,0 +1,71 @@
+{
+  "model": "BAAI/bge-small-zh-v1.5",
+  "revision": "7999e1d3359715c523056ef9478215996d62a620",
+  "files": {
+    "config.json": "3853a7979202c348751b753e36f579c41d8da7d36af617d3d907e1fc9b441f2a",
+    "model.safetensors": "354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026",
+    "special_tokens_map.json": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
+    "tokenizer.json": "48cea5d44424912a6fd1ea647bf4fe50b55ab8b1e5879c3275f80e339e8fae26",
+    "tokenizer_config.json": "e6f3b96db926a37d4039995fbf5ad17de158dfb8f6343d607e4dbaad18d75f5a",
+    "vocab.txt": "45bbac6b341c319adc98a532532882e91a9cefc0329aa57bac9ae761c27b291c"
+  },
+  "device": "cpu",
+  "precision": "FP32",
+  "pooling": "first token / CLS, row L2-normalize, no retrieval prompt",
+  "dimension": 512,
+  "batch_max": 32,
+  "license": "MIT",
+  "activities": {
+    "train": {
+      "listed": 19,
+      "blocks": 10,
+      "positive": 252,
+      "near": 93,
+      "multiple": 2,
+      "max_gate_difference": 0.0,
+      "array_sha256": "13b74694d1da60b58577e8795f9d1453470f956bae7d1729fc5238f065551c6f",
+      "corpus_sha256": "c4093859a56cd372d2142ea80f633b0b0214b5ee2ade347f9c8eb04b8a77d161"
+    },
+    "val": {
+      "listed": 7,
+      "blocks": 3,
+      "positive": 76,
+      "near": 24,
+      "multiple": 1,
+      "max_gate_difference": 0.0,
+      "array_sha256": "1eaad38da8cfab14425fa5168ce5f0c404112b5a6507fd963f988f5a398c8568",
+      "corpus_sha256": "1f037bef9f44734050daf5407423f7ddc4f0b3ec7d75e5ab3dcd822e180db3bf"
+    }
+  },
+  "station": {
+    "stations": 302,
+    "station_order": "d9747c1ea16630be52c08898fdbc05cdb903460f82e685140bb021c1e8ab9805",
+    "graph_sha256": "3d2c1102f032d3371d50f078d67b468c369c4c578ece27f323fe80baa3976992",
+    "categories": [
+      "餐饮",
+      "购物",
+      "酒店",
+      "办公",
+      "教育",
+      "医疗",
+      "文旅休闲",
+      "交通",
+      "居住"
+    ],
+    "rule_sha256": "7ab28568d356417c7919c24ff02eb8a085892fd168ff92e841fccbb7fc5c6f80",
+    "dim": 512,
+    "p1_sha256": "da36afd47ddd5043fde65b1dd7f9d4e5b3419abd990c211cfc96172d02f12ad1",
+    "distinct": 301,
+    "all_zero": 2,
+    "rank_N": 10,
+    "rank_I": 302,
+    "scope": "archive_only",
+    "encoded": true,
+    "q_table_sha256": "1a35f3c6f26a34b856d36cd0d323a834ed458d216dc40d88a15326d5b73a3ab8",
+    "q_count": 302,
+    "q_donor_vectors_checked": true,
+    "q_vector_sha256": "78704f259e463d98534320a79c8d180b4102a88257aa8f22592acb15f6988d3e",
+    "station_vector_sha256": "c989d55d1b64c0cf4ce6335ea3e0592fac78528313aa4654a598da3e1dc45a8a"
+  },
+  "max_input_tokens": 70
+}

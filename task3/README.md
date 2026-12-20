@@ -1,3 +1,7 @@
+# 实验三
+
+[正式 GPU 1 实验、两份 Notebook 与结果](formal/README.md)
+
 # 实验三 R1.5.4-CPU
 
 [本次 CPU 执行与复核入口](cpu/README.md)。下列说明记录原版本及其当时授权，现行分项按 R1.5.4-CPU 合并合同执行。

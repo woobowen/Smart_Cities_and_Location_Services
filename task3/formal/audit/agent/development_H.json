@@ -1,0 +1,98 @@
+{
+  "cases": [
+    {
+      "actions": [
+        "predict_outflow",
+        "final"
+      ],
+      "actual_activity_state": "excluded",
+      "cache_direct_seconds": 0.03313013499973749,
+      "case_requirements": {},
+      "fault_recovered": false,
+      "fault_seen": false,
+      "forecast_cache_hit": false,
+      "generations": 2,
+      "id": "dev-H",
+      "independent_matches": 6,
+      "independent_window_matches": 6,
+      "model": "H",
+      "note_present": true,
+      "numeric_complete": true,
+      "numeric_cpu_check": {
+        "atol": 0.02,
+        "max_abs": 0.0004027234681416303,
+        "n": 1812,
+        "outside_atol": 0
+      },
+      "numeric_expected": 6,
+      "numeric_matches": 6,
+      "observed_tools": [
+        "predict_outflow"
+      ],
+      "program_checks_pass": true,
+      "raw_final_returned": true,
+      "request_scope": true,
+      "round": 1,
+      "seconds": 18.982940541999596,
+      "source_sha256": "98c5172fab20cd492676cc8d623b567b67c67d973a9545dc7dc70dade5f12941",
+      "status": "FINAL",
+      "successful_json": 2,
+      "trace": [
+        {
+          "action": "predict_outflow",
+          "retryable": false,
+          "status": "OK",
+          "step": 1
+        },
+        {
+          "action": "final",
+          "retryable": false,
+          "status": "FINAL",
+          "step": 2
+        }
+      ],
+      "venues_in_receipt": 0
+    }
+  ],
+  "fault_recovered": 0,
+  "fault_seen": 0,
+  "generations": 2,
+  "independent_source": "decimal comparison of the original valid JSON and bound tool receipts",
+  "numeric_complete": 1,
+  "numeric_expected": 6,
+  "numeric_matches": 6,
+  "phase": "val",
+  "planner": {
+    "chat_format": "chatml",
+    "device": "cpu",
+    "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "grammar": "JSON schema action/final; no action ordering or value constraints",
+    "license": "Apache-2.0",
+    "max_new_tokens": 420,
+    "n_batch": 256,
+    "n_ctx": 4096,
+    "repeat_penalty": 1,
+    "repo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+    "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+    "runtime": "llama-cpp-python",
+    "runtime_version": "0.3.16",
+    "seed": 42,
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "temperature": 0,
+    "threads": 4,
+    "top_k": 1
+  },
+  "private_config_sha256": "cf07e22630ae64a42ed5ee519dee74226a96b776e97233c16b7f7df7d759bae3",
+  "private_summary_sha256": "62c75f43f66b23d187e68ba2d82cba878436f29a5e804b926b1a4ec8e6aeb0cd",
+  "program_checks_pass": 1,
+  "proposed_nonfinal_actions": 1,
+  "proposed_tools": {
+    "predict_outflow": 1
+  },
+  "sessions": 1,
+  "sessions_with_unknown_generations": 0,
+  "status": {
+    "FINAL": 1
+  },
+  "successful_json": 2
+}

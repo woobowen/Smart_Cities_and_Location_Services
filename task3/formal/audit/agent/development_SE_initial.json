@@ -1,0 +1,93 @@
+{
+  "cases": [
+    {
+      "actions": [
+        "train_model",
+        "final"
+      ],
+      "actual_activity_state": null,
+      "cache_direct_seconds": null,
+      "case_requirements": {},
+      "fault_recovered": false,
+      "fault_seen": false,
+      "forecast_cache_hit": false,
+      "generations": 2,
+      "id": "dev-SE",
+      "independent_matches": 0,
+      "independent_window_matches": 0,
+      "model": "SE",
+      "note_present": true,
+      "numeric_complete": false,
+      "numeric_cpu_check": null,
+      "numeric_expected": 6,
+      "numeric_matches": 0,
+      "observed_tools": [
+        "train_model"
+      ],
+      "program_checks_pass": false,
+      "raw_final_returned": true,
+      "request_scope": true,
+      "round": 1,
+      "seconds": 14.805998827000622,
+      "source_sha256": "846cf9f8300ad88125d356f300993f5a214e329aab09ed752731d3b0dd4512d7",
+      "status": "FINAL",
+      "successful_json": 2,
+      "trace": [
+        {
+          "action": "train_model",
+          "retryable": false,
+          "status": "OK",
+          "step": 1
+        },
+        {
+          "action": "final",
+          "retryable": false,
+          "status": "FINAL",
+          "step": 2
+        }
+      ],
+      "venues_in_receipt": 0
+    }
+  ],
+  "fault_recovered": 0,
+  "fault_seen": 0,
+  "generations": 2,
+  "independent_source": "decimal comparison of the original valid JSON and bound tool receipts",
+  "numeric_complete": 0,
+  "numeric_expected": 6,
+  "numeric_matches": 0,
+  "phase": "val",
+  "planner": {
+    "chat_format": "chatml",
+    "device": "cpu",
+    "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "grammar": "JSON schema action/final; no action ordering or value constraints",
+    "license": "Apache-2.0",
+    "max_new_tokens": 420,
+    "n_batch": 256,
+    "n_ctx": 4096,
+    "repeat_penalty": 1,
+    "repo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+    "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+    "runtime": "llama-cpp-python",
+    "runtime_version": "0.3.16",
+    "seed": 42,
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "temperature": 0,
+    "threads": 4,
+    "top_k": 1
+  },
+  "private_config_sha256": "2e0115b8fa8aa72c3ecb4687835e1664c04b31e9e21be344ac976c2c1532d0f5",
+  "private_summary_sha256": "a4e5866233dfb590572f397519701053bf52557ff99d28f9bf41106f26cdbd9b",
+  "program_checks_pass": 0,
+  "proposed_nonfinal_actions": 1,
+  "proposed_tools": {
+    "train_model": 1
+  },
+  "sessions": 1,
+  "sessions_with_unknown_generations": 0,
+  "status": {
+    "FINAL": 1
+  },
+  "successful_json": 2
+}

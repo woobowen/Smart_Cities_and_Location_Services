@@ -1,0 +1,63 @@
+{
+  "phase": "val",
+  "device": "cpu",
+  "source": "independent raw labels and indexed feature reconstruction",
+  "workday_group_support": [
+    26,
+    60
+  ],
+  "sample": [
+    {
+      "day": "2017-07-29",
+      "origin": 12,
+      "workday": 0,
+      "listed": true,
+      "near_stations": 6
+    },
+    {
+      "day": "2017-07-29",
+      "origin": 28,
+      "workday": 0,
+      "listed": true,
+      "near_stations": 6
+    },
+    {
+      "day": "2017-07-26",
+      "origin": 12,
+      "workday": 1,
+      "listed": false,
+      "near_stations": 0
+    },
+    {
+      "day": "2017-07-26",
+      "origin": 28,
+      "workday": 1,
+      "listed": false,
+      "near_stations": 0
+    },
+    {
+      "day": "2017-07-27",
+      "origin": 12,
+      "workday": 1,
+      "listed": true,
+      "near_stations": 1
+    },
+    {
+      "day": "2017-07-27",
+      "origin": 28,
+      "workday": 1,
+      "listed": true,
+      "near_stations": 1
+    }
+  ],
+  "cutoff": {
+    "day": "2017-07-27",
+    "origin": 20,
+    "changed_target_increment": 100000,
+    "fixed_model": "fixed trained H checkpoint",
+    "max_forecast_difference": 0.0
+  },
+  "O_zero_ingress": true,
+  "H_weather_and_flags_zero": true,
+  "controlled_zero_gate": true
+}

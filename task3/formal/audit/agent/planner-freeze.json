@@ -1,0 +1,32 @@
+{
+  "planner": {
+    "chat_format": "chatml",
+    "device": "cpu",
+    "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "grammar": "JSON schema action/final; no action ordering or value constraints",
+    "license": "Apache-2.0",
+    "max_new_tokens": 420,
+    "n_batch": 256,
+    "n_ctx": 4096,
+    "repeat_penalty": 1,
+    "repo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+    "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+    "runtime": "llama-cpp-python",
+    "runtime_version": "0.3.16",
+    "seed": 42,
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "temperature": 0,
+    "threads": 4,
+    "top_k": 1
+  },
+  "numeric_cpu_atol": 0.02,
+  "round_digits": 1,
+  "student_sha256": "0570d97bdef491b439ff2cff81a789ae6dc992142db1881b65ab72d6ee03b146",
+  "runner_sha256": "ab92d960ad3be18a8c57743c2c632ec422880981ec6543fa857c4e807ccd70d7",
+  "torch": "2.10.0+cpu",
+  "numpy": "2.2.6",
+  "steps": 8,
+  "frozen_utc": "2026-12-20T10:46:46.634078+00:00",
+  "formal_case_sessions": 16,
+  "confirmed_test_read_at_freeze": false
+}
