@@ -1,0 +1,41 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="windows" name="Page 1">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="664" pageHeight="157" background="#FCFAF7">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="b" value="基础题&#10;次日预报" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#D3EAF5;strokeColor=#5B9FBE;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="5" y="7" width="132" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="bh" value="获准日期与日型&#10;读至前日末" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#FFFDFC;strokeColor=#5B9FBE;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="160" y="7" width="212" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="bf" value="目标日 06:00–23:00&#10;34 槽，进站与出站" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#D3EAF5;strokeColor=#5B9FBE;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="400" y="7" width="257" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="a" value="进阶题&#10;日内滚动" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#D7D3EA;strokeColor=#8177A8;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="5" y="87" width="132" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="ah" value="10:00–16:00 可见&#10;12 槽，双向历史" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#FFFDFC;strokeColor=#8177A8;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="160" y="87" width="212" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="af" value="16:00–19:00 待预测&#10;6 槽，仅出站" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#D7D3EA;strokeColor=#8177A8;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="400" y="87" width="257" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" style="html=0;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#70757A;dashed=0;" edge="1" parent="1" source="b" target="bh">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" style="html=0;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#70757A;dashed=0;" edge="1" parent="1" source="bh" target="bf">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="html=0;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#70757A;dashed=0;" edge="1" parent="1" source="a" target="ah">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" style="html=0;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#70757A;dashed=0;" edge="1" parent="1" source="ah" target="af">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

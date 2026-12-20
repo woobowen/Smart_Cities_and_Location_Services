@@ -1,0 +1,19 @@
+\appendix
+\section{峰段与分步的补充结果}\label{e:appendix}
+\begin{table}[H]\centering\small
+\caption{基础题冻结确认的峰段双向 MAE。各段合池方向、日期、站和槽，单位为人次／键。}\label{t:peaks}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}\toprule
+方法 & 07:00--09:00 & 17:00--19:00\\\midrule
+\input{figures/peaks_rows.tex}
+\end{tabularx}
+\end{table}
+\datafigure{horizons}{进阶冻结确认的第 1 至第 6 步，每步 128,350 个评分键。三种方法各连接六个实际步长。}{f:horizons}{60mm}
+两峰时段的分数说明，复杂模型的落后同样出现在运营负荷较高的窗口。进阶的最后一步对应起报后 2.5--3 小时，多个起报共享部分目标槽。WEEK7 在第六步相对 HA86 仍保持优势。七日复制依赖七日前同一目标槽可读，实际运营遇到历史数据不可用或错位日，须先检查时间条件和回退方式。
+
+\begin{table}[H]\centering\small
+\caption{确认期按场景比较 H、S、SE 的 MAE（人次／键）。末两列按父减子，正值为改善。}\label{t:textscenes}
+\begin{tabularx}{\linewidth}{@{}Yrrrrr@{}}\toprule
+场景 & H & S & SE & H→S & S→SE\\\midrule
+\input{figures/text_scene_rows.tex}
+\end{tabularx}
+\end{table}

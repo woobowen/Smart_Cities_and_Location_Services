@@ -1,0 +1,21 @@
+\section{进阶题：为什么采用七日复制}\label{e:ascores}
+设 $y_k$ 为站点窗真值，$e_k=\max(\hat y_k,0)-y_k$，预测还原为人次后截负，误差计算前保留精度。进阶按有相同口径的 $N$ 键合池：
+\[
+\mathrm{MAE}=\frac{\sum|e_k|}{N},\qquad
+\mathrm{RMSE}=\sqrt{\frac{\sum e_k^2}{N}},\qquad
+\mathrm{WMAPE}=\frac{\sum |e_k|}{\sum y_k}.
+\]
+真值和为零时 WMAPE 记不可用。基础题按方向先求每天 MAE 和 MSE，等日平均后再对 MSE 开方，双向 MAE 等权，WMAPE 按方向合池。峰段单独按实际槽计算。进阶各法使用相同真值，验证有 10 个值为零，确认有 1 个，均保留。
+
+\begin{table}[H]\centering\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.05}
+\caption{15 种进阶方法。MAE 与 RMSE 为人次／键，WMAPE 为百分数。}\label{t:ascore}
+\begin{tabularx}{\linewidth}{@{}lYrrrrrr@{}}\toprule
+ & & \multicolumn{3}{c}{验证} & \multicolumn{3}{c}{冻结确认}\\
+\cmidrule(lr){3-5}\cmidrule(l){6-8}
+方法 & 作用 & MAE & RMSE & WMAPE & MAE & RMSE & WMAPE\\\midrule
+\input{figures/advanced_rows.tex}
+\end{tabularx}
+\end{table}
+主比较只让 MED86、WEEK7、RIDGE、T、H 相对 HA86 竞争。全域 MAE 与逐日剔除都须改善，保护全域 RMSE 及常态、极端天气、休息日和第六步 MAE。冻结候选若未通过确认则回退到 HA86。WEEK7 是验证唯一合格者，验证与确认分别比 HA86 少 18.4980、\mbox{19.7618 人次／键}。确认 25 日中有 22 日改善。8 月 12、27、29 日分别退化 15.13、13.78、5.10。删任一连续七日的改善范围为 16.8306--23.5595，属于同一确认段的敏感性检查。
+
+\noindent\small\textbf{诊断对照。}HA80 的改善提示 HA86 对低采训练日敏感。H 相比 T 的确认 MAE 少 45.0835，属于组合变化。关闭进站的 O 比 H 多 0.1374。C 借未来实况和旗标少 1.6436，验证少 9.6430。C 的增益不计入起报时可用的主比较。

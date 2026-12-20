@@ -1,0 +1,76 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="agent" name="Page 1">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="664" pageHeight="268" background="#FCFAF7">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="llm" value="本地 Qwen&#10;选工具或提交终答" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#D7D3EA;strokeColor=#8177A8;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="8" y="28" width="176" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="actions" value="动作派发&#10;工具白名单和参数核验" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#D3EAF5;strokeColor=#5B9FBE;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="244" y="28" width="187" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="verify" value="终答核验&#10;匹配站、时窗和数值" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#E8C7D3;strokeColor=#B97589;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="8" y="128" width="176" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="obs" value="真实工具回执&#10;反馈给规划器" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#FFFDFC;strokeColor=#8177A8;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="485" y="28" width="171" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="tools" value="事实与编码核查&#10;POI／活动／天气／缓存" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#D3EAF5;strokeColor=#5B9FBE;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="244" y="112" width="187" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="pred" value="预测与状态工具&#10;读取冻结产物" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#F5D9B8;strokeColor=#D49757;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="244" y="201" width="187" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="cache" value="冻结预测器&#10;既有权重与向量" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#FFFDFC;strokeColor=#D49757;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="485" y="201" width="171" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" style="html=0;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#70757A;dashed=0;" edge="1" parent="1" source="llm" target="actions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" style="html=0;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#70757A;dashed=0;" edge="1" parent="1" source="llm" target="verify">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="html=0;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#70757A;dashed=0;" edge="1" parent="1" source="actions" target="tools">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" style="html=0;endArrow=block;endFill=1;exitX=0;exitY=0.77;entryX=0;entryY=0.5;strokeColor=#70757A;dashed=0;" edge="1" parent="1" source="actions" target="pred">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="219" y="69.58" />
+              <mxPoint x="219" y="228" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" style="html=0;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#70757A;dashed=0;" edge="1" parent="1" source="pred" target="cache">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" style="html=0;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.8;strokeColor=#8177A8;dashed=1;" edge="1" parent="1" source="tools" target="obs">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="456" y="143" />
+              <mxPoint x="456" y="71.2" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" style="html=0;endArrow=block;endFill=1;exitX=1;exitY=0.23;entryX=0;entryY=0.29;strokeColor=#8177A8;dashed=1;" edge="1" parent="1" source="pred" target="obs">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="466" y="213.42" />
+              <mxPoint x="466" y="43.66" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" style="html=0;endArrow=block;endFill=1;exitX=0.5;exitY=0;entryX=0.5;entryY=0;strokeColor=#8177A8;dashed=1;" edge="1" parent="1" source="obs" target="llm">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="570.5" y="10" />
+              <mxPoint x="96" y="10" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

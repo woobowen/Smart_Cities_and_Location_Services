@@ -1,0 +1,20 @@
+\section{进阶题：收益归因与活动投入}\label{e:attr}
+N 用相同九类数值做 $\log(1+c)$，加常量后单位化并补到 512 维。I 为站点独热身份。Q 把站点向量作远站一对一错配（至少 3 个路网跳），保持输入维度和每站确定性。S 确认相对 N 少 0.1899 人次／键，RMSE 与第六步却反向。I 在验证 MAE 低于 S，确认 MAE 略高，RMSE 仍较低。Q 在两个分区均优于 S 的 MAE（确认少 0.3316）。站点表示能改善 H，但一次错配和单种子对照无法分辨准确语义、站点身份和高维表示各自的贡献。
+
+\begin{table}[H]\centering\small
+\caption{冻结确认的场景键与误差，WEEK7 相对 HA86。计量单位为人次／键。}\label{t:groups}
+\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}\toprule
+场景 & 评分键 & HA86 MAE & WEEK7 MAE & MAE改善\\\midrule
+\input{figures/scenario_rows.tex}
+\end{tabularx}
+\end{table}
+常态为极端天气与休息日并集的补集，极端和休息可同时发生，重叠 20,234 键。WEEK7 确认相对 HA86 的 RMSE 降 42.2025，第六步 MAE 降 21.0374。少数非改善日保留在逐日结果，采用规则只针对全段及保护组。主体实验曾以原标签索引和标量求和独立交叉核分，本册复算使用已汇总日表。分场景文本差见表\ref{t:textscenes}。
+\begin{table}[H]\centering\small
+\caption{活动确认分区的 S→SE 改善。三组互斥，按键数加权得到全域差。}\label{t:activity}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}\toprule
+活动评价区 & 评分键 & 父减子 MAE（人次／键）\\\midrule
+\input{figures/activity_rows.tex}
+\end{tabularx}
+\end{table}
+
+\keypoint{活动信息值得维护吗？}验证近场 MAE 改善为 $-15.3721$，确认仍为负。确认剔除任一完整活动块仍退化；删连续七日范围为 $-0.0810$ 至 $+0.0198$。8 月 15--22 日活动块改善 0.0266，8 月 9 日全网退化 0.7855。SE 的确认 RMSE、第六步 MAE 略降 0.2884、0.0275，说明误差的不同侧面变化不一致。SE 额外 36,992 个参数，并需维护清单、核对发布时间、编码和更新按站距离。两臂各选第 31 轮，单次运行计时不用于速度判优。以本归档全域与近场结果，保留 S 作文本对照，主预测仍用 WEEK7。局部正例可作机制诊断，缺少足够活动与发布时间证据时不升级为运行方案。
