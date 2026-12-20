@@ -1,9 +1,9 @@
 \section{结论与复现范围}\label{e:end}
 \begin{enumerate}
 \item \textbf{基础题应先对齐日型。}上海迁移中，同型均值在确认周保留了开发规则下的选择，D29 双向 MAE 为 48.7418。近期变化给树带来可观察改善，邻站特征在出站峰段更有用。短训练历史、工休错位和方向保护限制了复杂模型替换简单参照的依据。
-\item \textbf{进阶滚动预测优先考虑可见历史。}七日复制在给定确认段同时保持总体、分组和远步误差优势。归档同工休支持此规律，后续使用时仍需核查历史实时可得性与突发工休变化。
-\item \textbf{收益与归因要分别检验。}站点文本相对 H 提高预测精度，远站错配、身份和数值对照使“精确站点语义必要”缺乏证据。活动增强有个别正例与 RMSE 改善，全域及近场 MAE 仍不足以支持额外维护投入。
-\item \textbf{工具执行和情景解释分别验收。}学生 Agent 能自主获取真实预测回执。正式评测与开发补充均留下工具顺序或解释质量缺口，数字与规则通过不足以证明可靠规划。固定范围内停止，避免累积额外尝试以争取一次成功。
+\item \textbf{进阶滚动预测优先考虑可见历史。}七日复制在给定确认段同时保持总体、分组和远步误差优势。本归档的评价日与七日前同工休。实际使用仍须核对历史可得性与工休变化。
+\item \textbf{收益与归因要分别检验。}2026 年站区文本作为静态代理改善了 2017 年归档上的 H，远站错配仍有效，无法据此确认精确站区语义或当年实时收益。活动增强有个别正例与 RMSE 改善，全域及近场 MAE 仍不足以支持额外维护投入。
+\item \textbf{工具执行和情景解释分别验收。}学生 Agent 能自主获取真实预测回执。正式评测与开发补充均留下工具顺序或解释质量缺口，正式完整通过 4/16，补充的完整有序链为 0/3，尚不足以支持可靠的自主查证和解释。
 \end{enumerate}
 
 \subsection*{复现与 AI 使用}
@@ -13,7 +13,7 @@ GPT 参与方案讨论和固定版本审核，Codex 执行已批准的实验并�
 
 \begin{thebibliography}{9}\small
 \bibitem{teachb} 《智慧城市与位置服务》课程组。实验三基础题课件及实发 Metro.ipynb。第 2--15 页，站流量任务、三问、特征与作业要求。
-\bibitem{teacha} 《智慧城市与位置服务》课程组。实验三进阶课件、common 与 models 教学文件。第 4--5、11、14、18--20 页。
+\bibitem{teacha} 《智慧城市与位置服务》课程组。实验三进阶课件、common 与 models 教学文件。第 4--5、11、13--14、18--20 页。原 \texttt{README.md} 记载 OSM 快照及范围，\texttt{events.py} 列出公开活动报道及检索日期。
 \bibitem{xgb} Chen T, Guestrin C. XGBoost: A Scalable Tree Boosting System. KDD, 2016. \href{https://arxiv.org/abs/1603.02754}{论文}.
 \bibitem{gcn} Kipf T N, Welling M. Semi-Supervised Classification with Graph Convolutional Networks. ICLR, 2017. \href{https://arxiv.org/abs/1609.02907}{论文}.
 \bibitem{attn} Vaswani A, et al. Attention Is All You Need. NeurIPS, 2017. \href{https://papers.nips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html}{论文}.
