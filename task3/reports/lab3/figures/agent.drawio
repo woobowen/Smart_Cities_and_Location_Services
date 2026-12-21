@@ -5,25 +5,25 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="llm" value="本地 Qwen&#10;选工具或提交终答" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#D7D3EA;strokeColor=#8177A8;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+        <mxCell id="llm" value="Qwen 或 ecnu-max&#10;选工具或提交终答" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#D7D3EA;strokeColor=#8177A8;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
           <mxGeometry x="8" y="28" width="176" height="54" as="geometry" />
         </mxCell>
-        <mxCell id="actions" value="动作派发&#10;工具白名单和参数核验" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#D3EAF5;strokeColor=#5B9FBE;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+        <mxCell id="actions" value="程序派发动作&#10;核对工具名和参数" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#D3EAF5;strokeColor=#5B9FBE;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
           <mxGeometry x="244" y="28" width="187" height="54" as="geometry" />
         </mxCell>
         <mxCell id="verify" value="终答核验&#10;匹配站、时窗和数值" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#E8C7D3;strokeColor=#B97589;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
           <mxGeometry x="8" y="128" width="176" height="62" as="geometry" />
         </mxCell>
-        <mxCell id="obs" value="真实工具回执&#10;反馈给规划器" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#FFFDFC;strokeColor=#8177A8;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+        <mxCell id="obs" value="工具回执&#10;下一轮可见的观察" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#FFFDFC;strokeColor=#8177A8;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
           <mxGeometry x="485" y="28" width="171" height="54" as="geometry" />
         </mxCell>
-        <mxCell id="tools" value="事实与编码核查&#10;POI／活动／天气／缓存" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#D3EAF5;strokeColor=#5B9FBE;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+        <mxCell id="tools" value="检索与编码核查&#10;POI／活动／天气／向量" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#D3EAF5;strokeColor=#5B9FBE;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
           <mxGeometry x="244" y="112" width="187" height="62" as="geometry" />
         </mxCell>
-        <mxCell id="pred" value="预测与状态工具&#10;读取冻结产物" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#F5D9B8;strokeColor=#D49757;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+        <mxCell id="pred" value="状态检查与预测&#10;按主键访问" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#F5D9B8;strokeColor=#D49757;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
           <mxGeometry x="244" y="201" width="187" height="54" as="geometry" />
         </mxCell>
-        <mxCell id="cache" value="冻结预测器&#10;既有权重与向量" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#FFFDFC;strokeColor=#D49757;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
+        <mxCell id="cache" value="冻结资产&#10;权重、状态与预测档案" style="rounded=1;whiteSpace=wrap;html=0;arcSize=13;fillColor=#FFFDFC;strokeColor=#D49757;fontColor=#2D3238;fontFamily=Noto Sans CJK SC;fontSize=15;" vertex="1" parent="1">
           <mxGeometry x="485" y="201" width="171" height="54" as="geometry" />
         </mxCell>
         <mxCell id="e0" style="html=0;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#70757A;dashed=0;" edge="1" parent="1" source="llm" target="actions">
@@ -46,19 +46,19 @@
         <mxCell id="e4" style="html=0;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#70757A;dashed=0;" edge="1" parent="1" source="pred" target="cache">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e5" style="html=0;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.8;strokeColor=#8177A8;dashed=1;" edge="1" parent="1" source="tools" target="obs">
+        <mxCell id="e5" style="html=0;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.29;strokeColor=#8177A8;dashed=1;" edge="1" parent="1" source="tools" target="obs">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="456" y="143" />
-              <mxPoint x="456" y="71.2" />
+              <mxPoint x="456" y="43.66" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e6" style="html=0;endArrow=block;endFill=1;exitX=1;exitY=0.23;entryX=0;entryY=0.29;strokeColor=#8177A8;dashed=1;" edge="1" parent="1" source="pred" target="obs">
+        <mxCell id="e6" style="html=0;endArrow=block;endFill=1;exitX=1;exitY=0.23;entryX=0;entryY=0.8;strokeColor=#8177A8;dashed=1;" edge="1" parent="1" source="pred" target="obs">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="466" y="213.42" />
-              <mxPoint x="466" y="43.66" />
+              <mxPoint x="466" y="71.2" />
             </Array>
           </mxGeometry>
         </mxCell>

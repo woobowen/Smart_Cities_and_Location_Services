@@ -3,13 +3,13 @@
 \item \textbf{基础题应先对齐日型。}上海迁移中，同型均值在确认周保留了开发规则下的选择，D29 双向 MAE 为 48.7418。近期变化给树带来可观察改善，邻站特征在出站峰段更有用。短训练历史、工休错位和方向保护限制了复杂模型替换简单参照的依据。
 \item \textbf{进阶滚动预测优先考虑可见历史。}七日复制在给定确认段同时保持总体、分组和远步误差优势。本归档的评价日与七日前同工休。实际使用仍须核对历史可得性与工休变化。
 \item \textbf{收益与归因要分别检验。}2026 年站区文本作为静态代理改善了 2017 年归档上的 H，远站错配仍有效，无法据此确认精确站区语义或当年实时收益。活动增强有个别正例与 RMSE 改善，全域及近场 MAE 仍不足以支持额外维护投入。
-\item \textbf{工具执行和情景解释分别验收。}学生 Agent 能自主获取真实预测回执。正式评测与开发补充均留下工具顺序或解释质量缺口，正式完整通过 4/16，补充的完整有序链为 0/3，尚不足以支持可靠的自主查证和解释。
+\item \textbf{工具调用和解释要在同一次会话里核对。}本地正式评测完整通过 4/16，补充的有序链为 0/3。学校模型首轮仍有解释错误。最终配置整批通过七题，同版补测后八题都有完整示例。同一提示下的动作差异说明，固定用例跑通尚不能保证每次都查全依据。
 \end{enumerate}
 
 \subsection*{复现与 AI 使用}
-课程实发基础本为 \texttt{Metro.ipynb}，第 15 页另称 \texttt{traffic\_prediction.ipynb}。公开 \texttt{Basic.ipynb} 标出 C0--C16 在上海迁移中的对应实现及原题缺项。\texttt{Advanced.ipynb} 随同模块与公开汇总可重放进阶比较，学生实现位于 \texttt{react\_agent\_student.py}。完整训练、受控确认和原始 Agent 重放需要另行提供教师材料和受保护输入。报告源码从已发布汇总重算表图，结果不依赖模型推理。正式配置均为单次种子，删日检查的样本仍来自同一归档，故不报告显著性和跨城泛化。
+从 \texttt{task3/formal/} 进入。基础课件第 15 页称 \texttt{traffic\_prediction.ipynb}，实发为 \texttt{Metro.ipynb}。\texttt{Basic.ipynb} 标出上海迁移的 C0--C16 对应关系。\texttt{Advanced.ipynb} 重放进阶比较与本地问答结果，学生实现见 \texttt{react\_agent\_student.py}。学校模型演示见 \texttt{agent\_final/Demo.ipynb}，与同目录 \texttt{demo.py} 默认读取 \texttt{replay.json} 的脱敏记录。显式在线入口另需授权及私有输入。报告表图由静态汇总重建。单种子与同一归档的删日检查不足以推断显著性和跨城表现。
 
-GPT 参与方案讨论和固定版本审核，Codex 执行已批准的实验并结合独立审阅整理报告。BGE 与 Qwen 分别承担向量编码和被测工具规划。预测与评分由各自程序给出，Qwen 根据工具回执解释。
+GPT 参与方案讨论和版本复核，Codex 实施、修复并整理报告。BGE 编码文本，H 与 SE 提供问答所用预测，Qwen 与 ecnu-max 分阶段规划和解释。主预测的选择仍按原验证规则。
 
 \begin{thebibliography}{9}\small
 \bibitem{teachb} 《智慧城市与位置服务》课程组。实验三基础题课件及实发 Metro.ipynb。第 2--15 页，站流量任务、三问、特征与作业要求。
@@ -19,4 +19,5 @@ GPT 参与方案讨论和固定版本审核，Codex 执行已批准的实验并�
 \bibitem{attn} Vaswani A, et al. Attention Is All You Need. NeurIPS, 2017. \href{https://papers.nips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html}{论文}.
 \bibitem{bge} BAAI. BGE-small-zh-v1.5. \href{https://huggingface.co/BAAI/bge-small-zh-v1.5/tree/7999e1d3359715c523056ef9478215996d62a620}{固定模型卡（7999e1d）}.
 \bibitem{qwen} Qwen. Qwen2.5-1.5B-Instruct-GGUF. \href{https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/tree/91cad51170dc346986eccefdc2dd33a9da36ead9}{固定模型卡（91cad51）}.
+\bibitem{fees} 华东师范大学。大模型服务\href{https://developer.ecnu.edu.cn/vitepress/llm/limit.html}{配额及计费}，2026 年 12 月执行时费率。
 \end{thebibliography}

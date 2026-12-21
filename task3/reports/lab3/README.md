@@ -1,7 +1,22 @@
-# 实验三 · 地铁客流预测报告
+# 实验三 · 地铁客流预测
 
-[技术报告 PDF](Experiment_Report.pdf)的第 1 页说明共同数据及上海迁移。第 2–4 页为基础题，第 5–9 页为进阶题和学生 Agent，第 10–11 页列结论、文献及附表。二审修订、静态复算及审阅范围见[公开审核 ZIP](review/Lab3_Public_Review.zip)。科学依据为主体冻结提交 `5ed974f8445590d8e9ffe6dbdc0e5fb1d21e91c5` 和 CPU 补充 `b1022fefc69e0758250c1f65c424eac0753a4a3d`。
+[匿名实验报告（13 页）](Experiment_Report.pdf)与[公开技术核验附件](review/Lab3_Public_Review.zip)配套。两道题共用上海 MetroFlow 半小时档案，分别评估次日完整运营日双向客流和日内滚动出站客流。上海迁移保留了 2019 年原题的资料缺口。
 
-在此目录运行 `./build.sh` 重画统计图、生成数据表、从 draw.io 原生源导出技术图，并编译到 `build/Experiment_Report.pdf`。依赖 Bash、Python 3、NumPy、Matplotlib、fontconfig/Droid Sans Fallback、XeLaTeX/latexmk、TeX Live 的 CTeX、DejaVu 与 Noto CJK 系统字体。已验证 Python 3.12、Matplotlib 3.6.3、NumPy 1.26.4、TeX Live 2026、latexmk 4.88 与 Poppler 24.02.0。统一色源为[公共 P2 文件](../../../templates/latex/common/p2_cloud_sorbet_colors.tex)。图表输入直接引用 [formal/](../../formal/) 已发布的汇总。构建直接读取 CSV/JSON，不需要训练或模型。此目录提供匿名技术册与配套公开复编工程。
+| 页码 | 阅读重点 |
+|---|---|
+| 1–4 | 两项任务、基础题特征、工休错位、确认周与 D29 |
+| 5–8 | 进阶题的验证和确认、站点表示与活动增量 |
+| 9–11 | 学生 Agent 架构、本地失败、选型、人民广场六工具及六窗、八题与独立恢复 |
+| 12–13 | 结论、复现范围、AI 使用、文献、峰段与分步附表 |
 
-完整课程实验的公开回放入口为 [基础 Notebook](../../formal/Basic.ipynb) 和 [进阶 Notebook](../../formal/Advanced.ipynb)。本报告的构建和公开汇总复算与实验复跑是不同操作。
+## 离线重建
+
+在本目录运行 `bash build.sh`。从[公共 P2 色源](../../../templates/latex/common/p2_cloud_sorbet_colors.tex)、[实验汇总](../../formal/results/)、[日历配对](../../formal/supplement/calendar/pairs.csv)及[问答摘要](data/)重建。图 3 和图 5 以 figures 中的 draw.io 原生文件为编辑源。脚本重画图形、导出 SVG/PDF 并生成表格，调用 XeLaTeX 和 latexmk，输出 `build/Experiment_Report.pdf`。不需模型、联网或额外数据。
+
+已验证 Bash、Python 3.12、NumPy 1.26.4、Matplotlib 3.6.3、fontconfig、Droid Sans Fallback、DejaVu、Noto CJK SC、TeX Live 2026（含 CTeX）和 latexmk 4.88。页图检查使用 Poppler 24.02.0。
+
+## 实验依据
+
+冻结主体 `5ed974f8445590d8e9ffe6dbdc0e5fb1d21e91c5`，CPU 补充 `b1022fefc69e0758250c1f65c424eac0753a4a3d`，规划器选型 `8c145e26cba940a3581eb4b703735433337f6bc2`，Agent 结果 `cc3552c1dfef5da675b2f0da43af808dff7c3329`。
+
+[基础 Notebook](../../formal/Basic.ipynb) 和 [进阶 Notebook](../../formal/Advanced.ipynb)承接原比较与本地阶段。学校模型的[演示 Notebook](../../formal/agent_final/Demo.ipynb)和[演示程序](../../formal/agent_final/demo.py)默认读取[脱敏会话](../../formal/agent_final/replay.json)。八个原题是同一项选做的功能用例，最终配置整批通过七题，Q8 单独复验后八题各有完整例子。展示值的一致性只衡量转录。
